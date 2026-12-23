@@ -4,8 +4,6 @@ import io.github.julssvanderhaack.luna.tr
 import android.content.Intent
 import android.os.Environment
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -105,13 +103,10 @@ fun HomeScreen(vm: MainViewModel) {
     val found by vm.found.collectAsStateWithLifecycle()
     val labels by vm.labels.collectAsStateWithLifecycle()
     var seesNetwork by remember { mutableStateOf(vm.luna.discovery.allowed()) }
-    val askNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        seesNetwork = ok
-        if (ok) vm.luna.discovery.start()
-    }
+    val askNetwork = rememberNetworkAsk(vm) { seesNetwork = true }
     val recentActions = remember { FileActions() }
     var jump by remember { mutableStateOf(false) }
-    val startServer = rememberServerStarter()
+    val startServer = rememberServerStarter(vm)
     LaunchedEffect(Unit) { vm.loadRecents() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.loadRecents() }
 
@@ -193,7 +188,7 @@ fun HomeScreen(vm: MainViewModel) {
             }
             if (!seesNetwork) item {
                 NavRow(Icons.Rounded.WifiFind, tr("Buscar servidores en tu red"), tr("Android pide permiso para ver los dispositivos de tu Wi-Fi")) {
-                    askNetwork.launch(io.github.julssvanderhaack.luna.remote.Discovery.PERMISSION)
+                    askNetwork(true)
                 }
             }
             item {

@@ -6,6 +6,7 @@ import io.github.julssvanderhaack.luna.remote.ServerStore
 import io.github.julssvanderhaack.luna.fs.Keyring
 import io.github.julssvanderhaack.luna.fs.Visits
 import io.github.julssvanderhaack.luna.remote.Discovery
+import io.github.julssvanderhaack.luna.remote.LocalNetwork
 import io.github.julssvanderhaack.luna.remote.Remotes
 import io.github.julssvanderhaack.luna.settings.Settings
 import io.github.julssvanderhaack.luna.theme.ThemeRepository
@@ -61,7 +62,7 @@ class LunaApp : Application() {
         themes = ThemeRepository(this)
         volumes = Volumes(this)
         servers = ServerStore(filesDir)
-        remotes = Remotes(servers)
+        remotes = Remotes(servers) { LocalNetwork.allowed(this) }
         visits = Visits(filesDir)
         keyring = Keyring(filesDir)
         discovery = Discovery(this)

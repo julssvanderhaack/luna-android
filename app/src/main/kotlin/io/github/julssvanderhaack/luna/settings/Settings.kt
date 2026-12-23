@@ -233,13 +233,14 @@ class Settings(private val context: Context) {
         it[K.readOnly] = c.readOnly
     }
 
-    /** The server config, with a random password made up the first time. */
+    /**
+     * The server config, with a random password made up the first time. It goes through the same queue
+     * as the changes, so that the server and its screen can't make up one each, and the server doesn't
+     * start without what you've just written.
+     */
     suspend fun serverConfig(): ServerConfig {
-        val c = flow.first().server
-        if (c.password.isNotEmpty()) return c
-        val withPw = c.copy(password = newPassword())
-        setServer(withPw)
-        return withPw
+        set { if (it[K.password].isNullOrEmpty()) it[K.password] = newPassword() }
+        return flow.first().server
     }
 
     companion object {

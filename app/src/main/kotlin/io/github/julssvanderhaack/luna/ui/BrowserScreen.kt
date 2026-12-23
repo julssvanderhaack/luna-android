@@ -101,6 +101,7 @@ import io.github.julssvanderhaack.luna.fs.SizeRange
 import io.github.julssvanderhaack.luna.fs.SortBy
 import io.github.julssvanderhaack.luna.remote.AuthException
 import io.github.julssvanderhaack.luna.remote.HostKeyException
+import io.github.julssvanderhaack.luna.remote.NoNetworkException
 import io.github.julssvanderhaack.luna.settings.AppSettings
 import io.github.julssvanderhaack.luna.settings.ViewMode
 import io.github.julssvanderhaack.luna.tr
@@ -114,6 +115,7 @@ private sealed interface ListState {
     data class Failed(val message: String) : ListState
     data class HostKey(val e: HostKeyException) : ListState
     data class Password(val wrong: Boolean) : ListState
+    data class NoNetwork(val message: String) : ListState
 }
 
 fun ViewMode.icon(): ImageVector = when (this) {
@@ -158,6 +160,8 @@ fun BrowserScreen(vm: MainViewModel, loc: Loc) {
         } catch (e: AuthException) {
             if (server?.password != null && !typedOnce) ListState.Failed(tr("El servidor no acepta el usuario, la contraseña o la clave guardados"))
             else ListState.Password(wrong = typedOnce)
+        } catch (e: NoNetworkException) {
+            ListState.NoNetwork(e.message.orEmpty())
         } catch (e: Exception) {
             ListState.Failed(e.message ?: e.javaClass.simpleName)
         }
@@ -298,6 +302,17 @@ fun BrowserScreen(vm: MainViewModel, loc: Loc) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { attempt++ }) { Text(tr("Reintentar")) }
                                 if (loc is Loc.Remote) TextButton(onClick = { vm.open(Route.EditServer(loc.serverId)) }) { Text(tr("Editar servidor")) }
+                            }
+                        }
+                    }
+                    is ListState.NoNetwork -> {
+                        val ask = rememberNetworkAsk(vm) { state = ListState.Loading; attempt++ }
+                        LaunchedEffect(Unit) { ask(false) }
+                        Centered {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(s.message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.height(16.dp))
+                                Button(onClick = { ask(true) }) { Text(tr("Dar permiso")) }
                             }
                         }
                     }

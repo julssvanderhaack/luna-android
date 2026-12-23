@@ -17,6 +17,7 @@ import io.github.julssvanderhaack.luna.ui.key
 sealed interface Trouble {
     data class Failed(val message: String) : Trouble
     data class HostKey(val e: HostKeyException) : Trouble
+    data class NoNetwork(val message: String) : Trouble
     data class Password(val wrong: Boolean) : Trouble
 }
 

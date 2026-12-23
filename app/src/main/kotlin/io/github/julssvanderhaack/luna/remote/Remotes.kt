@@ -15,16 +15,19 @@ interface RemoteVfs : Vfs {
 /**
  * One live connection per saved server, made on first use and reused until
  * it drops: SFTP through [Sftp] (host keys, private keys), SMB and FTP here.
+ * [network] says whether Android lets Luna into the local network.
  */
-class Remotes(private val store: ServerStore) {
+class Remotes(private val store: ServerStore, private val network: () -> Boolean = { true }) {
     val sftp = Sftp(store)
     private val others = ConcurrentHashMap<String, RemoteVfs>()
 
     /** Passwords typed for servers that don't save one; gone when the process dies. */
     val typedPasswords get() = sftp.typedPasswords
 
-    /** Blocking. Throws [HostKeyException] (SFTP) or [AuthException] for the UI to handle. */
+    /** Blocking. Throws [HostKeyException] (SFTP), [AuthException] or [NoNetworkException] for the UI to handle. */
     fun connect(s: Server): RemoteVfs {
+        // without the permission it would only time out
+        if (!isOpen(s.id) && !network() && LocalNetwork.has(s.host)) throw NoNetworkException()
         if (s.protocol == Protocol.SFTP) return sftp.connect(s)
         others[s.id]?.takeIf { it.isOpen }?.let { return it }
         others.remove(s.id)?.close()

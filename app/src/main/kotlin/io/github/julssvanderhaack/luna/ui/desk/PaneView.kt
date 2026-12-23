@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.julssvanderhaack.luna.remote.AuthException
 import io.github.julssvanderhaack.luna.remote.HostKeyException
+import io.github.julssvanderhaack.luna.remote.NoNetworkException
 import io.github.julssvanderhaack.luna.settings.AppSettings
 import io.github.julssvanderhaack.luna.settings.DeskView
 import io.github.julssvanderhaack.luna.tr
@@ -52,6 +53,7 @@ import io.github.julssvanderhaack.luna.ui.at
 import io.github.julssvanderhaack.luna.ui.isFolder
 import io.github.julssvanderhaack.luna.ui.key
 import io.github.julssvanderhaack.luna.ui.path
+import io.github.julssvanderhaack.luna.ui.rememberNetworkAsk
 import kotlinx.coroutines.CancellationException
 
 /** Reads the folder of [p], and the ones open in its tree and its columns, every time something changes. */
@@ -78,6 +80,8 @@ private fun Reading(desk: Desk, p: Pane, s: AppSettings) {
             p.trouble = if (vm.luna.servers.find((p.loc as? Loc.Remote)?.serverId.orEmpty())?.password != null && !typed) {
                 Trouble.Failed(tr("El servidor no acepta el usuario, la contraseña o la clave guardados"))
             } else Trouble.Password(wrong = typed)
+        } catch (e: NoNetworkException) {
+            p.trouble = Trouble.NoNetwork(e.message.orEmpty())
         } catch (e: Exception) {
             p.trouble = Trouble.Failed(e.message ?: e.javaClass.simpleName)
         }
@@ -139,6 +143,14 @@ fun PaneView(desk: Desk, i: Int, p: Pane, s: AppSettings, modifier: Modifier) {
                     Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlineButton(tr("Reintentar"), { p.loading = true; p.trouble = null; p.attempt++ }, primary = true)
                         (p.loc as? Loc.Remote)?.let { r -> OutlineButton(tr("Editar servidor"), { vm.open(Route.EditServer(r.serverId)) }) }
+                    }
+                }
+                is Trouble.NoNetwork -> {
+                    val ask = rememberNetworkAsk(vm) { p.again() }
+                    LaunchedEffect(Unit) { ask(false) }
+                    Middle {
+                        Say(t.message, l.text(color = l.muted), Modifier.widthIn(max = 520.dp), lines = 6)
+                        Row(Modifier.padding(top = 14.dp)) { OutlineButton(tr("Dar permiso"), { ask(true) }, primary = true) }
                     }
                 }
                 is Trouble.HostKey -> {

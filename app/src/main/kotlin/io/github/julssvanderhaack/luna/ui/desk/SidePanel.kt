@@ -61,6 +61,7 @@ import io.github.julssvanderhaack.luna.ui.key
 import io.github.julssvanderhaack.luna.ui.locFromKey
 import io.github.julssvanderhaack.luna.ui.path
 import io.github.julssvanderhaack.luna.ui.plural
+import io.github.julssvanderhaack.luna.ui.rememberNetworkAsk
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -165,6 +166,9 @@ private fun Places(desk: Desk, s: AppSettings) {
             found.filter { f -> servers.none { it.protocol == f.protocol && it.host == f.host && it.port == f.port } }.forEach { f ->
                 Row1(desk, f.name, Line.NETWORK, says = "${f.protocol.scheme}://${f.host}", menu = { item(tr("Conectar…")) { vm.openFound(f) } }) { vm.openFound(f) }
             }
+            var sees by remember { mutableStateOf(vm.luna.discovery.allowed()) }
+            val ask = rememberNetworkAsk(vm) { sees = true }
+            if (!sees) Row1(desk, tr("Buscar servidores en tu red"), Line.SEARCH, says = tr("Android pide permiso para ver los dispositivos de tu Wi-Fi")) { ask(true) }
             Row1(desk, tr("Conectar a un servidor…"), Line.NETWORK) { vm.open(Route.EditServer(null)) }
             Row1(desk, tr("Compartir este móvil"), Line.PHONE, says = tr("Para entrar en sus archivos desde el ordenador, por SFTP")) { vm.open(Route.PhoneServer) }
         }

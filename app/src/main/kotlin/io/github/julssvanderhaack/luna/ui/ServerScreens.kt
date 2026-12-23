@@ -41,15 +41,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.julssvanderhaack.luna.remote.Found
 import io.github.julssvanderhaack.luna.remote.Protocol
 import io.github.julssvanderhaack.luna.remote.Server
+import io.github.julssvanderhaack.luna.server.Knock
+import io.github.julssvanderhaack.luna.server.ServerState
 import io.github.julssvanderhaack.luna.server.SftpServerService
+import io.github.julssvanderhaack.luna.server.Visit
 import io.github.julssvanderhaack.luna.server.authorizedKeys
 import io.github.julssvanderhaack.luna.settings.ServerConfig
 import io.github.julssvanderhaack.luna.settings.Settings
@@ -57,6 +63,9 @@ import io.github.julssvanderhaack.luna.theme.LocalPalette
 import io.github.julssvanderhaack.luna.theme.compose
 import io.github.julssvanderhaack.luna.tr
 import io.github.julssvanderhaack.luna.ui.desk.mono
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun EditServerScreen(vm: MainViewModel, id: String?, found: Found? = null) {
@@ -174,17 +183,21 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, type
     )
 }
 
-/** Starts the server, asking for the notification permission first on Android 13+ (it's how you stop it). */
+/**
+ * Starts the server, asking first for what it can't do without: the local network, because since
+ * Android 17 nobody gets in without that permission, and notifications, which is how you stop it.
+ */
 @Composable
-fun rememberServerStarter(): () -> Unit {
+fun rememberServerStarter(vm: MainViewModel): () -> Unit {
     val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { SftpServerService.start(context) }
-    return {
+    val network = rememberNetworkAsk(vm, refused = { SftpServerService.refuse(tr("sin el permiso de red local, Android no deja que nadie entre en el móvil")) }) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
         else SftpServerService.start(context)
     }
+    return { network(true) }
 }
 
 @Composable
@@ -192,7 +205,7 @@ fun PhoneServerScreen(vm: MainViewModel) {
     val context = LocalContext.current
     val state by SftpServerService.state.collectAsStateWithLifecycle()
     val volumes by vm.volumes.collectAsStateWithLifecycle()
-    val start = rememberServerStarter()
+    val start = rememberServerStarter(vm)
     var cfg by remember { mutableStateOf<ServerConfig?>(null) }
     var dirty by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { cfg = vm.serverConfig() }
@@ -253,6 +266,7 @@ fun PhoneServerScreen(vm: MainViewModel) {
                         }
                         Text(tr("Huella del móvil (la verás al conectar la primera vez):"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
                         Text(state.fingerprint, style = MaterialTheme.typography.bodySmall.mono())
+                        Visits(state, ::copy)
                     }
                 }
             }
@@ -293,6 +307,50 @@ fun PhoneServerScreen(vm: MainViewModel) {
             )
         }
     }
+}
+
+/** Who has come to the server: from the PC it's often hard to tell why it doesn't let you in. */
+@Composable
+private fun Visits(state: ServerState, copy: (String) -> Unit) {
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(tr("Últimas conexiones:"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
+    if (state.visits.isEmpty()) Text(
+        tr("Todavía nadie. Si el PC se queda esperando y aquí no sale nada, no le llega el aviso: comprueba que los dos están en la misma red Wi-Fi y que no es una red de invitados."),
+        style = MaterialTheme.typography.bodySmall, color = dim,
+    )
+    state.visits.forEach { v ->
+        Text(
+            buildAnnotatedString {
+                append("${CLOCK.format(Date(v.time))}  ${v.who}  ")
+                val color = when (v.knock) {
+                    Knock.IN -> LocalPalette.current.green.compose()
+                    Knock.CAME, Knock.LEFT -> dim
+                    else -> MaterialTheme.colorScheme.error
+                }
+                withStyle(SpanStyle(color = color)) { append(v.says()) }
+            },
+            style = MaterialTheme.typography.bodySmall, color = dim, modifier = Modifier.padding(top = 2.dp),
+        )
+    }
+    if (state.visits.any { it.knock == Knock.TURNED_BACK }) {
+        Text(
+            tr("Si el PC dice que la huella ha cambiado, es que recuerda otra para esta dirección. Para que la olvide:"),
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp),
+        )
+        state.addresses.forEach { ip -> CopyLine("ssh-keygen -R '[$ip]:${state.port}'", copy) }
+    }
+}
+
+private val CLOCK = SimpleDateFormat("HH:mm", Locale.ROOT)
+
+private fun Visit.says(): String = when (knock) {
+    Knock.CAME -> tr("conectando…")
+    Knock.IN -> tr("dentro")
+    Knock.LEFT -> tr("se ha ido")
+    Knock.WRONG -> tr("el usuario («%1») o la contraseña no son correctos", detail)
+    Knock.NO_KEY -> tr("no ha dado la contraseña, y su clave no está autorizada")
+    Knock.TURNED_BACK -> tr("se ha ido sin probar la contraseña")
+    Knock.NO_DEAL -> tr("no se han entendido: %1", detail.orEmpty().take(160))
 }
 
 @Composable

@@ -4,9 +4,14 @@ import io.github.julssvanderhaack.luna.fs.FileOps
 import io.github.julssvanderhaack.luna.fs.LocalVfs
 import io.github.julssvanderhaack.luna.remote.AuthException
 import io.github.julssvanderhaack.luna.remote.HostKeyException
+import io.github.julssvanderhaack.luna.remote.LocalNetwork
+import io.github.julssvanderhaack.luna.remote.NoNetworkException
+import io.github.julssvanderhaack.luna.remote.Remotes
 import io.github.julssvanderhaack.luna.remote.Server
 import io.github.julssvanderhaack.luna.remote.ServerStore
 import io.github.julssvanderhaack.luna.remote.Sftp
+import io.github.julssvanderhaack.luna.remote.unreachable
+import io.github.julssvanderhaack.luna.server.Knock
 import io.github.julssvanderhaack.luna.server.authorizedKeys
 import io.github.julssvanderhaack.luna.server.buildSshServer
 import io.github.julssvanderhaack.luna.settings.ServerConfig
@@ -21,8 +26,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
+import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.UnknownHostException
 import java.security.KeyPairGenerator
+import java.util.Collections
+import java.util.concurrent.TimeoutException
 
 /** Luna's SFTP client against Luna's own SFTP server, as the phone and the PC would meet. */
 class SftpTest {
@@ -80,6 +90,62 @@ class SftpTest {
         val bad = s.copy(id = "otro", password = "mal")
         store.save(bad)
         assertTrue(runCatching { sftp.connect(bad) }.exceptionOrNull() is AuthException)
+    }
+
+    /** The server's screen says what happens with whoever comes, because from the PC it's hard to tell. */
+    @Test
+    fun theServerTellsWhoComes() {
+        val root = tmp.newFolder("puerta")
+        val port = freePort()
+        val heard = Collections.synchronizedList(ArrayList<Knock>())
+        buildSshServer(ServerConfig(port = port, user = "luna", password = "secreto", root = root.path), File(tmp.newFolder(), "host_key")) { _, k, _ -> heard += k }
+            .also { it.start(); servers += it }
+        fun wait(vararg all: Knock) {
+            val until = System.currentTimeMillis() + 5_000
+            while (heard.toList() != all.toList() && System.currentTimeMillis() < until) Thread.sleep(20)
+            assertEquals(all.toList(), heard.toList())
+            heard.clear()
+        }
+        val store = ServerStore(tmp.newFolder("app"))
+        val sftp = Sftp(store)
+        val s = Server(host = "127.0.0.1", port = port, user = "luna", password = "secreto")
+        store.save(s)
+        // one that doesn't like the host key goes away before trying to get in
+        val e = runCatching { sftp.connect(s) }.exceptionOrNull() as HostKeyException
+        wait(Knock.CAME, Knock.TURNED_BACK)
+        store.trust(e.hostPort, e.fingerprint)
+        assertTrue(runCatching { sftp.connect(s.copy(id = "otro", password = "mal")) }.exceptionOrNull() is AuthException)
+        wait(Knock.CAME, Knock.WRONG)
+        sftp.connect(s)
+        wait(Knock.CAME, Knock.IN)
+        sftp.disconnect(s.id)
+        wait(Knock.LEFT)
+    }
+
+    /** What can't be reached is explained, and it isn't taken for a wrong password. */
+    @Test
+    fun unreachableServersAreExplained() {
+        val store = ServerStore(tmp.newFolder("app"))
+        val port = freePort()
+        val closed = runCatching { Sftp(store).connect(Server(host = "127.0.0.1", port = port, user = "luna", password = "x")) }.exceptionOrNull()
+        assertTrue("$closed", closed !is AuthException && closed?.message.orEmpty().contains("no acepta conexiones en el puerto $port"))
+        assertTrue(unreachable("nas", 22, IOException(UnknownHostException("nas"))).contains("«nas»"))
+        assertTrue(unreachable("nas", 22, IOException(TimeoutException())).contains("no contesta"))
+    }
+
+    /** From Android 17, what's in the phone's network can't be reached without a permission; the Internet can. */
+    @Test
+    fun theLocalNetworkNeedsPermission() {
+        fun local(a: String) = LocalNetwork.isLocal(InetAddress.getByName(a))
+        assertTrue(listOf("192.168.1.20", "10.0.0.5", "172.16.3.4", "169.254.7.7", "fe80::1", "fd12:3456::1").all(::local))
+        assertFalse(listOf("127.0.0.1", "8.8.8.8", "172.32.0.1", "2001:4860:4860::8888").any(::local))
+        val store = ServerStore(tmp.newFolder("app"))
+        val port = freePort()
+        val e = runCatching { Remotes(store) { false }.connect(Server(host = "192.168.1.20", port = port, user = "luna", password = "x")) }.exceptionOrNull()
+        assertTrue("$e", e is NoNetworkException)
+        // this one isn't in the network: it's tried, and nobody answers
+        val here = runCatching { Remotes(store) { false }.connect(Server(host = "127.0.0.1", port = port, user = "luna", password = "x")) }.exceptionOrNull()
+        assertTrue("$here", here != null && here !is NoNetworkException)
     }
 
     @Test

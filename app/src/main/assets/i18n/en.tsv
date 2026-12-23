@@ -12,6 +12,7 @@
 %1 bits por píxel	%1 bits per pixel
 %1 carpetas distintas	%1 different folders
 %1 claves importadas	%1 keys imported
+%1 contesta, pero no se entiende con Luna: %2	%1 answers, but it and Luna don't understand each other: %2
 %1 copiado en «%2»	%1 copied to “%2”
 %1 copiados en «%2»	%1 copied to “%2”
 %1 de %2	%1 of %2
@@ -36,6 +37,8 @@
 %1 libres en %2	%1 free on %2
 %1 movido a «%2»	%1 moved to “%2”
 %1 movidos a «%2»	%1 moved to “%2”
+%1 no acepta conexiones en el puerto %2. ¿Está encendido su servidor?	%1 doesn't accept connections on port %2. Is its server on?
+%1 no contesta. Comprueba que está encendido y en la misma red que el móvil.	%1 doesn't answer. Check that it's on and in the same network as the phone.
 %1 operaciones en curso	%1 operations running
 %1 para copiar	%1 to copy
 %1 para mover	%1 to move
@@ -257,6 +260,7 @@ Comprimir y cifrar…	Compress and encrypt…
 Comprimir…	Compress…
 Con una contraseña	With a password
 Conecta un pendrive o un disco USB (con un adaptador OTG) y aparecerá aquí.	Plug in a USB stick or drive (with an OTG adapter) and it will show up here.
+conectando…	connecting…
 Conectar	Connect
 Conectar a un servidor	Connect to a server
 Conectar a un servidor…	Connect to server…
@@ -311,6 +315,7 @@ Cualquiera	Any
 Cámara	Camera
 Códec	Codec
 Código	Code
+Dar permiso	Give permission
 De 1 a 100 MB	1 to 100 MB
 De la Z a la A	From Z to A
 Deflate, sin pérdida	Deflate, lossless
@@ -319,6 +324,7 @@ Dejar de medir lo que ocupan las carpetas	Stop measuring the space folders take 
 Dejar un solo panel	Close the second pane
 Demasiado grande para la vista previa: ábrelo con otra app	Too big for the preview: open it with another app
 Densidad	Density
+dentro	in
 Dentro de los archivos	Inside the files
 Descargado en Descargas	Downloaded to Downloads
 Descargando %1	Downloading %1
@@ -334,6 +340,7 @@ Descifrar «%1»	Decrypt “%1”
 descifrar «%1»	decrypt “%1”
 Desconectar	Disconnect
 Descripción	Description
+Desde Android 17, Luna necesita tu permiso para conectarse a los equipos de tu red.	Since Android 17, Luna needs your permission to connect to the computers in your network.
 Desde el PC (Nautilus, Luna o el gestor de archivos):	From the PC (Nautilus, Luna or the file manager):
 Desde una terminal:	From a terminal:
 Desfijar la pestaña	Unpin tab
@@ -384,12 +391,14 @@ El nombre no puede contener «/»	The name can't contain “/”
 El nombre queda vacío	The name would be empty
 El otro panel (%1)	The other pane (%1)
 El PC puede ver y copiar, pero no cambiar ni borrar nada	The PC can see and copy, but not change or delete anything
+el puerto %1 ya está en uso. Si hay otra Luna con su servidor encendido, detenlo allí, o cambia aquí el puerto	port %1 is already in use. If there's another Luna with its server on, stop it there, or change the port here
 El servidor FTP lo ha rechazado	The FTP server refused it
 El servidor FTP no ha confirmado el archivo	The FTP server didn't confirm the file
 El servidor no acepta el usuario, la contraseña o la clave guardados	The server doesn't accept the saved user, password or key
 el servidor no responde	the server doesn't answer
 El servidor no te deja hacer eso (permiso denegado)	The server doesn't let you do that (permission denied)
 El servidor no tiene una carpeta compartida llamada «%1»	The server has no shared folder called “%1”
+el usuario («%1») o la contraseña no son correctos	the user (“%1”) or the password isn't right
 Elegir archivo de clave	Choose key file
 elemento	item
 elementos	items
@@ -676,6 +685,7 @@ No está en el archivo	It's not in the archive
 no está en un almacenamiento con papelera	isn't on a storage with a trash
 No existe la carpeta «%1»	The folder “%1” doesn't exist
 No existe «%1»	“%1” doesn't exist
+no ha dado la contraseña, y su clave no está autorizada	it didn't give the password, and its key isn't authorized
 No hay archivos repetidos.	There are no repeated files.
 No hay claves OpenPGP en ese archivo	There are no OpenPGP keys in that file
 No hay claves públicas en Luna. Impórtalas en Ajustes → Claves OpenPGP (un .asc de gpg --export).	There are no public keys in Luna. Import them in Settings → OpenPGP keys (an .asc from gpg --export).
@@ -686,6 +696,7 @@ No marcar ninguno	Untick all
 No queda espacio en el servidor	No space left on the server
 no queda sitio	there's no room left
 No queda sitio en el destino: no se ha copiado todo	There's no room left at the destination: not everything has been copied
+No se encuentra «%1». ¿Está bien escrito?	“%1” can't be found. Is it spelled right?
 No se ha pegado nada	Nothing was pasted
 no se ha podido apartar el que había	couldn't set aside the one that was there
 No se ha podido borrar %1	Couldn't delete %1
@@ -694,6 +705,7 @@ No se ha podido con «%1»: %2	Couldn't do “%1”: %2
 No se ha podido copiar «%1»: %2	Couldn't copy “%1”: %2
 No se ha podido crear el archivo	Couldn't create the file
 No se ha podido crear la carpeta	Couldn't create the folder
+no se ha podido crear su clave	its key couldn't be created
 No se ha podido descargar	Couldn't download
 No se ha podido eliminar «%1»: %2	Couldn't delete “%1”: %2
 No se ha podido guardar la imagen	Couldn't save the image
@@ -708,6 +720,7 @@ No se ha podido renombrar «%1»	Couldn't rename “%1”
 No se ha podido renombrar «%1»: %2	Couldn't rename “%1”: %2
 No se ha podido renombrar «%1»: ya existe «%2»	Couldn't rename “%1”: “%2” already exists
 No se ha podido restaurar «%1»: %2	Couldn't restore “%1”: %2
+no se han entendido: %1	they didn't understand each other: %1
 No se han podido comparar: %1	Couldn't compare them: %1
 No se han podido guardar los espacios de trabajo: %1	Couldn't save the workspaces: %1
 No se puede abrir	Can't open
@@ -887,6 +900,8 @@ Se guarda al momento · Esc: cerrar	Saved as you go · Esc: close
 se guarda dentro de Luna, protegida con su frase.	it's kept inside Luna, protected by its passphrase.
 se ha cortado la conexión	the connection was lost
 Se ha cortado la conexión con el servidor	The connection to the server was lost
+se ha ido	gone
+se ha ido sin probar la contraseña	gone without trying the password
 Se ha perdido el acceso a «%1»: no se ha copiado todo	Lost access to “%1”: not everything has been copied
 se ha quedado a medias	it was left half done
 Secuencial (baseline)	Sequential (baseline)
@@ -911,10 +926,12 @@ Setuid	Setuid
 SFTP (SSH)	SFTP (SSH)
 SFTP, SMB (Windows, NAS) o FTP: tu PC, una Raspberry…	SFTP, SMB (Windows, NAS) or FTP: your PC, a Raspberry Pi…
 sftp://%1:%2 · toca para ver los datos	sftp://%1:%2 · tap to see the details
+Si el PC dice que la huella ha cambiado, es que recuerda otra para esta dirección. Para que la olvide:	If the PC says the fingerprint has changed, it remembers another one for this address. To make it forget it:
 Si no, Luna se ve como en el móvil.	If not, Luna looks like it does on the phone.
 Siempre	Always
 Sin agrupar	Not grouped
 Sin coincidencias	No matches
+sin el permiso de red local, Android no deja que nadie entre en el móvil	without the local network permission, Android doesn't let anybody into the phone
 Sin fecha	No date
 Sin permiso para leer esta carpeta	No permission to read this folder
 Sin permiso para leer esta carpeta.\nEs del sistema: Android solo deja entrar con root.	No permission to read this folder.\nIt belongs to the system: Android only lets root in.
@@ -965,6 +982,7 @@ Toca para seleccionar	Tap to select
 Toca una carpeta para ver qué hay dentro; mantén pulsado para abrirla.	Tap a folder to see what's inside; long-press to open it.
 Toda la música	All music
 Todas las fotos	All photos
+Todavía nadie. Si el PC se queda esperando y aquí no sale nada, no le llega el aviso: comprueba que los dos están en la misma red Wi-Fi y que no es una red de invitados.	Nobody yet. If the PC keeps waiting and nothing shows up here, it isn't getting through: check that both are on the same Wi-Fi network and that it isn't a guest one.
 Todavía no hay operaciones.	No operations yet.
 Todos los comprimidos	All archives
 Todos los documentos	All documents
@@ -1047,6 +1065,7 @@ Zoom digital	Digital zoom
 Árbol	Tree
 Última semana	Last week
 Últimas 24 horas	Last 24 hours
+Últimas conexiones:	Last connections:
 Último año	Last year
 Último mes	Last month
 … y %1 más	… and %1 more

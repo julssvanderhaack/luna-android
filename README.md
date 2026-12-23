@@ -36,6 +36,16 @@ puesta siempre, o nunca, en *Ajustes → Aspecto de escritorio*.
   palabra completa, expresiones regulares y filtros. Los resultados se arrastran y tienen su menú.
 - Copiar y pegar **entre Luna y las demás aplicaciones**.
 
+### Red (v0.6.1)
+
+- **Android 17** no deja que una aplicación use la red local sin permiso, ni para conectarse a
+  un equipo ni para que otro entre: no da ningún error, la conexión simplemente no llega. Luna lo
+  pide ahora al encender el servidor SFTP y al abrir un servidor de tu red; antes solo lo pedía
+  *Buscar servidores en tu red*, y sin él el servidor parecía encendido y no entraba nadie.
+- Lo que falla al conectar se explica: el servidor no contesta, no acepta conexiones en ese
+  puerto o no se encuentra su nombre. Antes algunos de esos fallos salían como contraseña
+  incorrecta.
+
 ### Copias
 
 - **Varias a la vez**, con la velocidad, su gráfica, lo que falta y el historial en
@@ -160,7 +170,8 @@ Lo que tenía Luna de escritorio y le faltaba al móvil:
   claves públicas autorizadas, carpeta raíz (interno o un USB), modo solo lectura. Solo SFTP:
   sin terminal ni redirección de puertos. Notificación con «Detener». Mientras está
   encendido se anuncia en la red (mDNS, `_sftp-ssh._tcp`): Luna de escritorio lo muestra
-  solo en *Red* como «Luna en <tu móvil>».
+  solo en *Red* como «Luna en <tu móvil>». Su pantalla dice quién se ha conectado y, si alguien
+  no entra, por qué: la contraseña, una clave sin autorizar o una huella que el PC no reconoce.
 - Los 27 temas de Omarchy, editor de temas e importar/exportar `colors.toml` (de Sonata). Los
   colores de cada tipo de archivo salen de los colores de terminal del tema.
 
