@@ -18,6 +18,7 @@ import io.github.julssvanderhaack.luna.ui.desk.fitPath
 import io.github.julssvanderhaack.luna.ui.desk.groupStarts
 import io.github.julssvanderhaack.luna.ui.desk.slotFor
 import io.github.julssvanderhaack.luna.ui.desk.step
+import io.github.julssvanderhaack.luna.ui.pieces
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -130,6 +131,20 @@ class DeskTest {
         // a comment that goes on in the next line
         assertEquals(listOf(listOf("/* uno" to Syntax.Paint.COMMENT), listOf("dos */" to Syntax.Paint.COMMENT)), paint("a.c", "/* uno", "dos */"))
         assertNull(Syntax.of("notas.txt"))
+    }
+
+    /** A file that's a single line, like a minified JSON, doesn't go to the screen in one piece. */
+    @Test
+    fun endlessLinesAreCut() {
+        assertEquals(listOf("uno", "", "dos"), pieces("uno\n\ndos"))
+        val json = (1..5_000).joinToString(",", "{", "}") { "\"clave$it\":\"valor $it 🐈\"" }
+        val cut = pieces(json)
+        assertEquals(json, cut.joinToString(""))
+        assertTrue(cut.all { it.length <= 2_000 && !it.last().isHighSurrogate() })
+        assertTrue(cut.dropLast(1).all { it.last() in " ,;}>" })
+        // nowhere to cut: every so many
+        assertEquals(listOf(10, 10, 5), pieces("a".repeat(25), 10).map { it.length })
+        assertEquals("🐈".repeat(9), pieces("🐈".repeat(9), 5).joinToString(""))
     }
 
     @Test

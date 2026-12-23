@@ -237,6 +237,23 @@ private fun File.first(max: Int): ByteArray = inputStream().use { s ->
     out.toByteArray()
 }
 
+/** The lines of [text]. One that goes on and on (a minified JSON) is cut in pieces: laid out whole, it would freeze the screen. */
+internal fun pieces(text: String, most: Int = 2_000): List<String> = buildList {
+    for (l in text.lineSequence()) {
+        var from = 0
+        while (l.length - from > most) {
+            // where something ends, if there's such a place near, and never through the middle of an emoji
+            var to = from + most
+            while (to > from + most / 2 && l[to - 1] !in " ,;}>") to--
+            if (to == from + most / 2) to = from + most
+            if (l[to - 1].isHighSurrogate()) to--
+            add(l.substring(from, to))
+            from = to
+        }
+        add(l.substring(from))
+    }
+}
+
 @Composable
 private fun TextPreview(f: File, markdown: Boolean) {
     val text by produceState<String?>(null, f) {
@@ -257,7 +274,7 @@ private fun TextPreview(f: File, markdown: Boolean) {
         }
     } else {
         // one item per line: a long log scrolls without laying out all of it
-        val lines = remember(t) { t.lines() }
+        val lines = remember(t) { pieces(t) }
         val spans by produceState<List<List<Syntax.Span>>?>(null, lines) { value = withContext(Dispatchers.Default) { Syntax.of(f.name)?.let { Syntax.paint(lines, it) } } }
         val colors = codeColors()
         SelectionContainer {
