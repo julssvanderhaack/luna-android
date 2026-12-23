@@ -1,6 +1,5 @@
 package io.github.julssvanderhaack.luna.ui
 
-import io.github.julssvanderhaack.luna.tr
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,7 +35,6 @@ import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -44,16 +42,11 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,18 +60,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.julssvanderhaack.luna.fs.FileEntry
+import io.github.julssvanderhaack.luna.theme.LunaTheme
 import io.github.julssvanderhaack.luna.theme.Palette
 import io.github.julssvanderhaack.luna.theme.ResolvedPalette
 import io.github.julssvanderhaack.luna.theme.Rgb
-import io.github.julssvanderhaack.luna.theme.LunaTheme
 import io.github.julssvanderhaack.luna.theme.ThemeRepository
 import io.github.julssvanderhaack.luna.theme.compose
+import io.github.julssvanderhaack.luna.tr
+import io.github.julssvanderhaack.luna.ui.desk.mono
 import kotlinx.coroutines.launch
 
 @Composable
@@ -185,7 +179,7 @@ private fun ThemeCard(
                 }
             }
             Text(
-                if (palette.builtIn) tr("Omarchy") else tr("Tuyo"),
+                if (!palette.builtIn) tr("Tuyo") else if ("on_accent" in palette.values) "Luna" else "Omarchy",
                 color = r.foregroundDim.compose(), style = MaterialTheme.typography.bodySmall,
             )
             Spacer(Modifier.height(10.dp))
@@ -232,10 +226,9 @@ fun ThemeEditorScreen(vm: MainViewModel, base: String, editing: Boolean) {
         LaunchedEffect(Unit) { vm.back() }
         return
     }
-    val copySuffix = "(copia)"
     var draft by remember(base) { mutableStateOf(original.copy(builtIn = false)) }
     var name by remember(base) {
-        mutableStateOf(ThemeRepository.displayName(original.name) + if (editing) "" else " $copySuffix")
+        mutableStateOf(ThemeRepository.displayName(original.name).let { if (editing) it else tr("%1 (copia)", it) })
     }
     var picking by remember { mutableStateOf<String?>(null) }
     val resolved = remember(draft) { draft.resolve() }
@@ -245,30 +238,16 @@ fun ThemeEditorScreen(vm: MainViewModel, base: String, editing: Boolean) {
             BackScaffold(
                 if (editing) tr("Editar tema") else tr("Nuevo tema"), vm::back,
                 actions = {
-                    TextButton(onClick = {
+                    DialogButton(tr("Guardar")) {
                         vm.saveTheme(draft.copy(name = name), replacing = if (editing) original.name else null)
                         vm.back()
-                    }) { Text(tr("Guardar")) }
+                    }
                 },
             ) { pad ->
                 Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text(tr("Nombre")) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    LunaField(name, { name = it }, Modifier.fillMaxWidth(), label = tr("Nombre"))
                     Spacer(Modifier.height(12.dp))
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        listOf("dark" to tr("Oscuro"), "light" to tr("Claro")).forEachIndexed { i, (mode, label) ->
-                            SegmentedButton(
-                                selected = resolved.dark == (mode == "dark"),
-                                onClick = { draft = draft.with("mode", mode) },
-                                shape = SegmentedButtonDefaults.itemShape(i, 2),
-                            ) { Text(label) }
-                        }
-                    }
+                    OptionChips(listOf(true to tr("Oscuro"), false to tr("Claro")), resolved.dark) { draft = draft.with("mode", if (it) "dark" else "light") }
                     Spacer(Modifier.height(8.dp))
                     Palette.EDITABLE.forEach { key ->
                         val c = resolved.effective(key)
@@ -283,12 +262,11 @@ fun ThemeEditorScreen(vm: MainViewModel, base: String, editing: Boolean) {
                             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                                 Text(KEY_LABELS.getValue(key), style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    key + if (draft.values[key] == null) " · " + "calculado" else "",
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontFamily = FontFamily.Monospace,
+                                    if (draft.values[key] == null) tr("%1 · calculado", key) else key,
+                                    style = MaterialTheme.typography.bodySmall.mono(), color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Text(c.hex(), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
+                            Text(c.hex(), style = MaterialTheme.typography.bodyMedium.mono())
                         }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -318,7 +296,7 @@ private fun Preview() {
     Surface(shape = RoundedCornerShape(12.dp), color = cs.surfaceContainerLow, border = BorderStroke(1.dp, cs.outlineVariant)) {
         Column {
             listOf(
-                FileEntry(tr("Fotos de Luna"), "/a", true, 0, 0) to "12 elementos",
+                FileEntry(tr("Fotos de Luna"), "/a", true, 0, 0) to plural(12, "elemento", "elementos"),
                 FileEntry("IMG_2026.jpg", "/b", false, 0, 0) to tr("3,1 MB · ayer"),
                 FileEntry("factura.pdf", "/c", false, 0, 0) to "180 kB · 12 oct",
                 FileEntry(tr("canción.flac"), "/d", false, 0, 0) to "28 MB · 3 sept",
@@ -360,23 +338,20 @@ fun ColorPickerDialog(initial: Rgb, swatches: List<Rgb>, onDismiss: () -> Unit, 
         h = a[0]; s = a[1]; v = a[2]
         hex = c.hex()
     }
-    AlertDialog(
+    LunaDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = { onPick(current) }) { Text(tr("Aceptar")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancelar")) } },
+        confirmButton = { DialogButton(tr("Aceptar")) { onPick(current) } },
+        dismissButton = { CancelButton(onDismiss) },
         text = {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(current.compose()).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)))
-                    OutlinedTextField(
-                        value = hex,
-                        onValueChange = { t ->
+                    LunaField(
+                        hex, { t ->
                             hex = t
                             Rgb.parse(t)?.takeIf { t.trimStart('#').length == 6 }?.let { c -> set(c); hex = t }
                         },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                        modifier = Modifier.padding(start = 12.dp),
+                        Modifier.padding(start = 12.dp), mono = true,
                     )
                 }
                 LabeledSlider(tr("Tono"), h, 0f..360f) { h = it; hex = hsv(h, s, v).hex() }

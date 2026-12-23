@@ -24,7 +24,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
-import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -130,12 +129,8 @@ class FsTest {
         assertTrue(File(dst, "Fotos (2)/2.jpg").exists())
         // moving into itself is refused
         val fotos = LocalVfs.stat(File(src, "Fotos").path)!!
-        try {
-            ops.transfer(LocalVfs, listOf(fotos), LocalVfs, File(src, "Fotos/viaje").path, move = true)
-            error("should have refused")
-        } catch (e: IOException) {
-            assertTrue(e.message!!.contains("dentro de sí misma"))
-        }
+        val refused = ops.transfer(LocalVfs, listOf(fotos), LocalVfs, File(src, "Fotos/viaje").path, move = true)
+        assertTrue(refused.pairs.isEmpty() && ops.errors.single().contains("dentro de sí misma"))
         ops.transfer(LocalVfs, listOf(fotos), LocalVfs, dst.path, move = true)
         assertFalse(File(src, "Fotos").exists())
         assertTrue(File(dst, "Fotos (3)/viaje/1.jpg").exists())
@@ -162,13 +157,14 @@ class FsTest {
                 else -> Answer(Choice.SKIP, forAll = true)
             }
         }
-        val t = ops.transfer(LocalVfs, LocalVfs.list(src.path), LocalVfs, dst.path, move = false)
+        // the note first: the folder's answer is for all
+        val t = ops.transfer(LocalVfs, LocalVfs.list(src.path).sortedByDescending { it.name }, LocalVfs, dst.path, move = false)
         assertEquals(listOf("Fotos", "2.jpg", "nota.txt").sorted(), asked.sorted())
         assertEquals("hola", File(dst, "nota.txt").readText())
         assertEquals("otra", File(dst, "Fotos/2.jpg").readText())
         assertEquals("uno", File(dst, "Fotos/viaje/1.jpg").readText())
         assertTrue(File(dst, "Fotos/3.jpg").exists())
-        assertTrue(t.replaced)
+        assertEquals(setOf(File(dst, "nota.txt").path), t.replaced)
         // a merge reports what it created inside, never the folder that was already there
         assertFalse(t.created.contains(File(dst, "Fotos").path))
         assertTrue(t.created.contains(File(dst, "Fotos/viaje").path))

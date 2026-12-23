@@ -33,6 +33,23 @@ object MediaInfo {
 
     // ---------------------------------------------------------------- images
 
+    /** The size of a picture and how long a song or a video is, for the status bar of desktop mode. */
+    fun brief(f: File, kind: Kind): String? = runCatching {
+        when (kind) {
+            Kind.IMAGE -> android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }.let {
+                android.graphics.BitmapFactory.decodeFile(f.path, it)
+                if (it.outWidth > 0) "${it.outWidth} × ${it.outHeight}" else null
+            }
+            Kind.VIDEO, Kind.AUDIO -> MediaMetadataRetriever().use { r ->
+                r.setDataSource(f.path)
+                fun n(key: Int) = r.extractMetadata(key)?.toLongOrNull()
+                val (w, h) = n(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH) to n(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                listOfNotNull(if (kind == Kind.VIDEO && w != null && h != null) "$w × $h" else null, n(MediaMetadataRetriever.METADATA_KEY_DURATION)?.let(::duration)).joinToString("  ·  ").ifEmpty { null }
+            }
+            else -> null
+        }
+    }.getOrNull()
+
     private fun image(f: File): List<InfoSection> {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.path, o)

@@ -1,27 +1,56 @@
 # Luna Android: Spanish source<TAB>English. Strings from desktop Luna (i18n/luna_en_US.ts) are reused.
  (%1 mm equiv. 35 mm)	 (%1 mm equiv. 35 mm)
+ (lo reemplazado no se puede recuperar)	 (what was replaced can't be recovered)
  (solo lectura)	 (read-only)
  · %1:1 frente a sin comprimir	 · %1:1 versus uncompressed
 %1 (%2 bytes)	%1 (%2 bytes)
-%1 (se ha reemplazado algo: no se puede deshacer)	%1 (something was replaced: it can't be undone)
+%1 (copia)	%1 (copy)
+%1 (tuya)	%1 (yours)
+%1 (y más)	%1 (and more)
+%1 a la papelera	%1 to the trash
 %1 bits por canal	%1 bits per channel
 %1 bits por píxel	%1 bits per pixel
+%1 carpetas distintas	%1 different folders
+%1 claves importadas	%1 keys imported
+%1 copiado en «%2»	%1 copied to “%2”
+%1 copiados en «%2»	%1 copied to “%2”
+%1 de %2	%1 of %2
+%1 de %2 archivos	%1 of %2 files
+%1 de %2 en %3	%1 of %2 on %3
+%1 de %2 seleccionados	%1 of %2 selected
 %1 elementos	%1 items
-%1 elementos a la papelera	%1 items to the trash
-%1 elementos eliminados para siempre	%1 items deleted forever
+%1 eliminado	%1 deleted
+%1 eliminado para siempre	%1 deleted forever
+%1 eliminados	%1 deleted
+%1 eliminados para siempre	%1 deleted forever
+%1 en %2	%1 in %2
 %1 en archivos	%1 in files
-%1 imágenes convertidas a %2	%1 images converted to %2
+%1 en curso	%1 running
+%1 extraídos	%1 extracted
+%1 guardado en «%2»	%1 saved in “%2”
+%1 guardados en «%2»	%1 saved in “%2”
+%1 iguales · %2 cada uno	%1 identical · %2 each
 %1 imágenes giradas	%1 images rotated
 %1 libres	%1 free
+%1 libres de %2	%1 free of %2
 %1 libres en %2	%1 free on %2
+%1 movido a «%2»	%1 moved to “%2”
+%1 movidos a «%2»	%1 moved to “%2”
+%1 operaciones en curso	%1 operations running
 %1 para copiar	%1 to copy
 %1 para mover	%1 to move
 %1 por segundo	%1 per second
+%1 renombrados	%1 renamed
+%1 restaurado en %2	%1 restored to %2
+%1 restaurados	%1 restored
 %1 usados de %2 · %3 libres	%1 used of %2 · %3 free
-%1 · %2 libres de %3	%1 · %2 free of %3
+%1 y %2 de más	%1 and %2 wasted
+%1 y %2 iguales	%1 and %2 identical
 %1 · %2 sin comprimir	%1 · %2 uncompressed
 %1 · %2:%3 · en tu red	%1 · %2:%3 · on your network
+%1 · calculado	%1 · worked out
 %1 · en tu red	%1 · on your network
+%1 · grupo %2	%1 · group %2
 %1 × %2 píxeles	%1 × %2 pixels
 %1° (guardada en EXIF)	%1° (stored in EXIF)
 (sin nombre)	(no name)
@@ -35,8 +64,13 @@ Abrir como	Open as
 Abrir como…	Open as…
 Abrir con	Open with
 Abrir con otra aplicación	Open with another application
+Abrir con un solo clic	Open with a single click
 Abrir con…	Open with…
+Abrir el espacio de trabajo «%1»	Open workspace “%1”
+Abrir en el otro panel	Open in other pane
 Abrir en Luna	Open in Luna
+Abrir en Luna los textos, los comprimidos y los documentos de Office	Open texts, archives and Office documents in Luna
+Abrir en pestaña nueva	Open in new tab
 Abrir en una pestaña nueva	Open in a new tab
 Abrir la carpeta que lo contiene	Open containing folder
 Acceso	Access
@@ -45,80 +79,137 @@ Acción	Action
 Acento	Accent
 Aceptar	OK
 Acerca de	About
+Acerca de Luna	About Luna
 Activo	Running
 Activo · sftp://%1@%2:%3	Running · sftp://%1@%2:%3
+Actualizar	Reload
+Adelante	Forward
+Adelante (Alt+→)	Forward (Alt+→)
 AES-256, como gpg -c: se abre con Luna, gpg o Kleopatra. Si la olvidas no hay forma de recuperarlo.	AES-256, like gpg -c: opens with Luna, gpg or Kleopatra. If you forget it there's no way to get it back.
+Agrupar	Group
+Agrupar (vista de iconos)	Group by (icon view)
+Agrupar por	Group by
+Agrupar todas las fotos y los vídeos	Group all photos and videos
+Ahora	Now
 Ajustes	Settings
+Ajustes (Ctrl+,)	Settings (Ctrl+,)
+Al abrir Luna vuelven las que había, si eran más de una	When Luna opens, the ones there were come back, if there was more than one
+Al final	At the end
+Al principio	At the start
 ALAC (sin pérdida)	ALAC (lossless)
 Almacenamiento	Storage
 Almacenamiento interno	Internal storage
 Altitud	Altitude
+Amarillo	Yellow
 Android no sabe reproducir este archivo	Android can't play this file
+Android pide permiso para ver los dispositivos de tu Wi-Fi	Android asks for permission to see the devices on your Wi-Fi
 Android solo deja expulsar desde sus ajustes de almacenamiento	Android only lets you eject from its storage settings
+Android solo deja expulsar «%1» desde sus ajustes de almacenamiento	Android only lets you eject “%1” from its storage settings
 Animación	Animation
 Apariencia	Appearance
 Apertura	Aperture
+Aplicaciones	Apps
 Aplicar	Apply
 Aquí no se pueden cambiar los permisos	Permissions can't be changed here
 Aquí saldrán las fotos, descargas y documentos que hayas tocado últimamente.	The photos, downloads and documents you've touched lately will show up here.
-Aquí: %1 · %2	Here: %1 · %2
 Archivo	File
 archivo	file
 Archivo %1	%1 file
 Archivo nuevo.txt	New file.txt
 Archivos	Files
 archivos	files
+Archivos duplicados	Duplicate files
 Aritmética	Arithmetic
 Arrancando…	Starting…
+Arrastra carpetas aquí	Drag folders here
 Artista	Artist
 Artista del álbum	Album artist
+Aspecto de escritorio	Desktop look
+Atajos de teclado	Keyboard shortcuts
 Atrás	Back
+Atrás (Alt+←)	Back (Alt+←)
+Atrás y adelante	Back and forward
 Audio	Audio
 Automático	Automatic
 Autor	Author
 AV1, con pérdida	AV1, lossy
+Ayer	Yesterday
 ayer	yesterday
+ayer, %1	yesterday, %1
+Azul	Blue
 Añadir a favoritos	Add to favorites
+Añadir a marcadores	Add to bookmarks
+Añadir carpeta a marcadores	Add folder to bookmarks
+Añadir la carpeta a marcadores	Add the folder to bookmarks
+Añadir texto	Add text
 Año	Year
+Bajar	Move down
 Balance de blancos	White balance
+Barra lateral	Sidebar
+Barra lateral (F9)	Sidebar (F9)
 Bitrate	Bitrate
 Bitrate total	Total bitrate
 Bordes	Borders
 Borrar	Clear
+Borrar el espacio de trabajo	Delete the workspace
 Borrar el original después	Delete the original afterwards
 Borrar los originales después	Delete the originals afterwards
 Brillo	Brightness
 Buscando dentro de los archivos…	Searching inside the files…
+Buscando…	Searching…
 Buscar	Search
+Buscar (Ctrl+F)	Search (Ctrl+F)
 Buscar aquí y en subcarpetas	Search here and in subfolders
+Buscar archivos o texto	Search for files or text
+Buscar de nuevo	Search again
+Buscar duplicados…	Find duplicates…
+Buscar en Ajustes	Search settings
 Buscar en el almacenamiento interno	Search the internal storage
+Buscar en la carpeta actual	Search in the current folder
+Buscar servidores en tu red	Find servers on your network
+Buscar un atajo	Search shortcuts
+Buscar y reemplazar	Find and replace
+Cada lenguaje con sus letras y su color; si no, un dibujo por tipo	Each language with its letters and its color; if not, one drawing per type
+Cada Palabra	Every Word
+Caducidad de la papelera	How long the trash keeps things
 Calculando…	Calculating…
-Cambiando permisos	Changing permissions
+Cambiando los permisos de «%1»	Changing the permissions of “%1”
+Cambiar	Change
 Cambiar permisos…	Change permissions…
 Canales	Channels
 Cancelado	Canceled
+Cancelando…	Cancelling…
 Cancelar	Cancel
 Cancelar todo	Cancel all
 canción.flac	song.flac
-carpeta	folder
+Cargando…	Loading…
 Carpeta	Folder
+carpeta	folder
 Carpeta compartida (p. ej. Público)	Shared folder (e.g. Public)
 Carpeta inicial (vacío = la raíz)	Start folder (empty = the root)
 Carpeta inicial (vacío = tu carpeta personal)	Start folder (empty = your home folder)
 Carpeta nueva	New folder
 Carpeta personal	Home
+Carpeta superior	Parent folder
+Carpeta superior (Alt+↑)	Parent folder (Alt+↑)
 Carpeta vacía	Empty folder
+Carpetas	Folders
 carpetas	folders
 Carpetas primero	Folders first
 Carátula	Cover
 Cerrar	Close
 Cerrar búsqueda	Close search
+Cerrar la pestaña	Close tab
+Cerrar las demás	Close the others
+Cerrar las demás pestañas	Close other tabs
 Cerrar pestaña	Close tab
 Cifrado	Encryption
 Cifrado en «%1»	Encrypted into “%1”
-Cifrando	Encrypting
+Cifrando %1	Encrypting %1
 Cifrar	Encrypt
+cifrar %1	encrypt %1
 Cifrar…	Encrypt…
+Cifras	Digits
 Claro	Light
 Clave	Key
 Clave borrada	Key deleted
@@ -127,6 +218,7 @@ Clave importada	Key imported
 Clave privada (opcional)	Private key (optional)
 clave válida	valid key
 Claves OpenPGP	OpenPGP keys
+Claves OpenPGP…	OpenPGP keys…
 Claves públicas autorizadas (opcional)	Authorized public keys (optional)
 claves válidas	valid keys
 Codificación	Encoding
@@ -134,26 +226,46 @@ Color	Color
 Color (YCbCr)	Color (YCbCr)
 Colores de la paleta	Palette colors
 Colores del fondo de pantalla	Wallpaper colors
+Columnas	Columns
 Combinar	Merge
 Compacta	Compact
+Comparando %1 de %2…	Comparing %1 of %2…
+Comparando…	Comparing…
+Comparando… %1	Comparing… %1
+Comparar carpetas	Compare folders
+Comparar con el otro panel…	Compare with the other pane…
+Comparar con esta	Compare with this one
+Comparar con otra carpeta…	Compare with another folder…
+Comparar las dos carpetas	Compare both folders
+Comparar también el contenido	Compare the contents too
+Comparar «%1» con…	Compare “%1” with…
+Compartido	Shared
 Compartir	Share
+Compartir este móvil	Share this phone
 Compartir este móvil por SFTP	Share this phone over SFTP
 Compensación	Compensation
+Comportamiento	Behavior
 Compositor	Composer
 Compresión	Compression
 Comprimido	Archive
 Comprimidos	Archives
-Comprimiendo	Compressing
+Comprimiendo %1	Compressing %1
 Comprimir	Compress
+comprimir %1	compress %1
 Comprimir y cifrar	Compress and encrypt
+Comprimir y cifrar…	Compress and encrypt…
 Comprimir…	Compress…
 Con una contraseña	With a password
 Conecta un pendrive o un disco USB (con un adaptador OTG) y aparecerá aquí.	Plug in a USB stick or drive (with an OTG adapter) and it will show up here.
 Conectar	Connect
 Conectar a un servidor	Connect to a server
+Conectar a un servidor…	Connect to server…
+Conectar…	Connect…
+conexiones	connections
 conexión	connection
 Confiar en la nueva	Trust the new one
 Confiar y conectar	Trust and connect
+Conservar ambos	Keep both
 Contenedor	Container
 Contenido	Contents
 Contenido OpenPGP desconocido	Unknown OpenPGP content
@@ -162,133 +274,213 @@ Contraseña incorrecta	Wrong password
 Convertir	Convert
 Convertir a	Convert to
 Convertir a…	Convert to…
-Convirtiendo	Converting
+Convirtiendo %1	Converting %1
 Coordenadas	Coordinates
 Copia al móvil tu ~/.ssh/id_ed25519 (o id_rsa) del PC y elígela aquí. Luna guarda una copia privada.	Copy your ~/.ssh/id_ed25519 (or id_rsa) from the PC to the phone and choose it here. Luna keeps a private copy.
 Copiado	Copied
-Copiando	Copying
+Copiando %1	Copying %1
+Copiando a «%1»	Copying to “%1”
+Copiando…	Copying…
 Copiar	Copy
+copiar %1	copy %1
 Copiar a	Copy to
+Copiar a «%1»	Copy to “%1”
+Copiar a «%1» →	Copy to “%1” →
 Copiar aquí	Copy here
 Copiar a…	Copy to…
+Copiar la ruta	Copy path
 Copiar ruta	Copy path
+Copiar ruta de la carpeta	Copy the folder's path
+Copiar, cortar y pegar	Copy, cut and paste
+Copias y otras operaciones	Copies and other operations
 Copyright	Copyright
 Cortar	Cut
-Creada «%1»	Created “%1”
+Creada %1	%1 created
+Creadas %1 imágenes	%1 images created
 Creado «%1»	Created “%1”
+Creando «%1»	Creating “%1”
 Crear	Create
+crear %1	create %1
+crear «%1»	create “%1”
 Creativo	Creative
 Cuadrícula	Grid
 Cualquier fecha	Any date
 Cualquier tamaño	Any size
+Cualquier tipo	Any type
+Cualquiera	Any
 Cámara	Camera
 Códec	Codec
 Código	Code
 De 1 a 100 MB	1 to 100 MB
+De la Z a la A	From Z to A
 Deflate, sin pérdida	Deflate, lossless
+Deja al menos una copia de cada grupo sin marcar	Leave at least one copy of each group unticked
+Dejar de medir lo que ocupan las carpetas	Stop measuring the space folders take up
+Dejar un solo panel	Close the second pane
 Demasiado grande para la vista previa: ábrelo con otra app	Too big for the preview: open it with another app
 Densidad	Density
 Dentro de los archivos	Inside the files
 Descargado en Descargas	Downloaded to Downloads
+Descargando %1	Downloading %1
+descargar %1	download %1
 Descargar en el móvil	Download to the phone
 Descargas	Downloads
 Descendente	Descending
 Descifrado en «%1»	Decrypted into “%1”
-Descifrando	Decrypting
+Descifrando «%1»	Decrypting “%1”
 Descifrar	Decrypt
 Descifrar aquí	Decrypt here
 Descifrar «%1»	Decrypt “%1”
+descifrar «%1»	decrypt “%1”
 Desconectar	Disconnect
 Descripción	Description
 Desde el PC (Nautilus, Luna o el gestor de archivos):	From the PC (Nautilus, Luna or the file manager):
 Desde una terminal:	From a terminal:
+Desfijar la pestaña	Unpin tab
 Deshacer	Undo
-Deshaciendo	Undoing
+Deshacer %1	Undo %1
+Deshacer y rehacer	Undo and redo
+Deshaciendo %1	Undoing %1
+Deshecho: %1	Undone: %1
+Desplazamiento rápido	Fast scroll
 Desplegar	Expand
+Desplegar todo	Expand all
+Destacado	Starred
+Destacados	Starred
+Destacar	Star
+Destino	Destination
 Detallada	Detailed
 Detener	Stop
 Detenido	Stopped
+diferencia	difference
+diferencias	differences
 Disco	Disc
 Disparado	Fired
 Distancia focal	Focal length
+Distinguir mayúsculas	Match case
+Distintos y con la misma fecha: decide tú cuál vale	Different and with the same date: you decide which one is right
+Dividir la vista	Split view
 Documento	Document
 Documento PDF	PDF document
 Documentos	Documents
 Dos acabarían con el mismo nombre	Two would end up with the same name
-Dos archivos acabarían con el mismo nombre	Two files would end up with the same name
 Duplicar y editar	Duplicate and edit
 Duración	Duration
+día	day
+días	days
 Editar	Edit
 Editar servidor	Edit server
+Editar servidor…	Edit server…
 Editar tema	Edit theme
 Editar…	Edit…
 Ejecutar	Run
 El archivo cifrado está dañado o ha sido modificado	The encrypted file is damaged or has been modified
 El archivo cifrado está vacío	The encrypted file is empty
+El explorador de archivos, en el móvil y en el escritorio.	The file manager, on the phone and on the desktop.
 El móvil no está en ninguna red Wi-Fi. Conéctalo a la misma red que el PC.	The phone isn't on any Wi-Fi network. Connect it to the same network as the PC.
+El nombre es demasiado largo	The name is too long
+el nombre es demasiado largo	the name is too long
+El nombre no puede contener «/»	The name can't contain “/”
+El nombre queda vacío	The name would be empty
+El otro panel (%1)	The other pane (%1)
 El PC puede ver y copiar, pero no cambiar ni borrar nada	The PC can see and copy, but not change or delete anything
 El servidor FTP lo ha rechazado	The FTP server refused it
 El servidor FTP no ha confirmado el archivo	The FTP server didn't confirm the file
 El servidor no acepta el usuario, la contraseña o la clave guardados	The server doesn't accept the saved user, password or key
+el servidor no responde	the server doesn't answer
 El servidor no te deja hacer eso (permiso denegado)	The server doesn't let you do that (permission denied)
 El servidor no tiene una carpeta compartida llamada «%1»	The server has no shared folder called “%1”
 Elegir archivo de clave	Choose key file
 elemento	item
-elemento copiado	item copied
-elemento movido	item moved
 elementos	items
-elementos copiados	items copied
-elementos movidos	items moved
 Elige un sitio	Choose a place
-Eliminando	Deleting
+Eliminado	Deleted
+eliminado %1	deleted %1
+Eliminando %1	Deleting %1
+Eliminando de la papelera %1	Deleting %1 from the trash
 Eliminar	Delete
+Eliminar definitivamente	Delete permanently
 Eliminar definitivamente…	Delete permanently…
+Eliminar el espacio de trabajo «%1»	Delete workspace “%1”
 Eliminar mueve a la papelera del móvil o del USB, y se puede deshacer	Delete moves to the trash of the phone or the USB drive, and can be undone
 Eliminar para siempre	Delete forever
 Eliminar…	Delete…
 Empezar en	Start at
+En DeX y otros escritorios	In DeX and other desktops
+En un lado es una carpeta y en el otro un archivo	It's a folder on one side and a file on the other
 Enlace	Link
 Entrar	Enter
 Entre 1024 y 65535	Between 1024 and 65535
 Entrelazado	Interlaced
 Error	Error
+error de lectura o escritura: puede que la unidad se haya desconectado	read or write error: the drive may have been disconnected
 Error: %1	Error: %1
+es demasiado grande para el formato de esta unidad	it's too big for this drive's format
 Es demasiado grande para verla desde el servidor	It's too big to view from the server
+Es la misma carpeta	It's the same folder
 Es la primera vez que te conectas a %1. Comprueba que la huella coincide con la del servidor 	This is the first time you connect to %1. Check that the fingerprint matches the server's 
 Es un enlace simbólico	It's a symbolic link
 Es una clave secreta: sin ella no podrás abrir lo cifrado para ti, salvo que la vuelvas a importar.	It's a secret key: without it you won't be able to open what's encrypted for you, unless you import it again.
 Escala de grises	Grayscale
 Escala de grises con transparencia	Grayscale with transparency
+Esconder la barra lateral	Hide the sidebar
+Esconder los archivos ocultos	Hide hidden files
 Escribe la contraseña con la que se cifró.	Type the password it was encrypted with.
 Escribe lo que buscas dentro de los archivos	Type what you're looking for inside the files
+Escribe lo que quieres hacer	Type what you want to do
+Escribe partes de la ruta, p. ej. «cámara 2024»	Type parts of the path, e.g. “camera 2024”
 Escribir	Write
+Escribir la ruta	Type the path
 Escribir una ruta	Type a path
 Escuchar	Listen
 Escuchar entera en otra app	Listen to all of it in another app
 Ese archivo no tiene colores de tema	That file has no theme colors
+Ese nombre no se puede usar	That name can't be used
 Ese servidor ya no está guardado	That server is no longer saved
 Espacio de color	Color space
+Espacio de trabajo «%1» guardado	Workspace “%1” saved
+Espacio libre	Free space
+Espacio que ocupan las carpetas	Space taken up by folders
 Espacio · %1	Space · %1
-Espera a que termine la operación en curso	Wait until the current operation finishes
+Espacios de trabajo	Workspaces
+Esta semana	This week
+esta unidad no admite ese nombre	this drive doesn't allow that name
+Este año	This year
+Este equipo	This device
+Este mes	This month
 Está cifrado para %1. Importa esa clave secreta en Ajustes → Claves OpenPGP para abrirlo.	It's encrypted for %1. Import that secret key in Settings → OpenPGP keys to open it.
 Está cifrado para una clave que no tienes en Luna	It's encrypted for a key you don't have in Luna
 Está cifrado para una de tus claves: escribe su frase (vacía si no tiene).	It's encrypted for one of your keys: type its passphrase (empty if it has none).
 Estéreo	Stereo
+Etiqueta	Label
+Etiqueta: %1	Label: %1
 Etiquetas	Tags
+Existente: %1	Existing: %1
 Explorador de archivos · GPL-3.0 · versión de escritorio en github.com/julssvanderhaack/luna	File manager · GPL-3.0 · desktop version at github.com/julssvanderhaack/luna
 Exportar colors.toml	Export colors.toml
 Exposición	Exposure
+Expresión regular	Regular expression
+Expresión regular (\\1… en el reemplazo)	Regular expression (\\1… in the replacement)
 Expulsar	Eject
-Extraer	Extract
+extraer %1	extract %1
 Extraer aquí	Extract here
+Extraer en	Extract to
+Extraer en…	Extract to…
 Extraer todo	Extract all
-Extrayendo	Extracting
+Extrayendo «%1»	Extracting “%1”
 Extraído en «%1»	Extracted to “%1”
 Falta el nombre de la carpeta compartida (Editar servidor)	The shared folder's name is missing (Edit server)
+faltan %1	%1 left
 Favoritos	Favorites
 Fecha	Date
 Fecha de captura	Date taken
+Fecha de modificación	Modification date
+Fijar la pestaña	Pin tab
+Fijar pestaña	Pin tab
 Filtrar esta carpeta	Filter this folder
+Filtros	Filters
+Filtros: %1	Filters: %1
+Finalizando…	Finishing…
 FLAC (sin pérdida)	FLAC (lossless)
 Flash	Flash
 Fondo	Background
@@ -296,6 +488,7 @@ Fondo claro	Light background
 Fondo oscuro	Dark background
 Formato	Format
 Foto	Photo
+Foto {n}	Photo {n}
 Fotogramas	Frames
 Fotos de Luna	Luna's photos
 fotos viaje, /storage/…	holiday photos, /storage/…
@@ -306,53 +499,107 @@ Frecuencia	Sample rate
 FTP con TLS explícito (AUTH TLS), también para los datos. El FTP normal va sin cifrar: úsalo solo en tu red.	FTP with explicit TLS (AUTH TLS), for the data too. Plain FTP is unencrypted: use it only on your own network.
 FTPS (FTP con TLS)	FTPS (FTP with TLS)
 Fuente	Font
-Girando	Rotating
+Girando %1	Rotating %1
 Girar a la derecha	Rotate right
 Girar a la izquierda	Rotate left
+Gris	Grey
 Grupo	Group
+grupo de archivos iguales	group of identical files
+grupos de archivos iguales	groups of identical files
+Guarda las pestañas que tienes abiertas con un nombre, para volver a ellas	Keeps the tabs you have open under a name, to come back to them
 Guardado. Detén y vuelve a iniciar el servidor para aplicarlo	Saved. Stop and start the server again to apply it
+Guardando %1	Saving %1
 Guardar	Save
+guardar %1	save %1
+Guardar %1 archivos en…	Save %1 files in…
+Guardar aquí	Save here
+Guardar espacio de trabajo	Save workspace
+Guardar espacio de trabajo…	Save workspace…
 Guardar la contraseña en el móvil (si no, la pide al conectar)	Save the password on the phone (otherwise it's asked when connecting)
+Guardar «%1» en…	Save “%1” in…
+Guardar…	Save…
 Género	Genre
 Hace falta la contraseña	A password is needed
 hasta que lo detengas desde aquí o desde la notificación.	until you stop it from here or from the notification.
+Hay nombres que no se pueden usar (en rojo)	Some names cannot be used (in red)
 HDR (HLG)	HDR (HLG)
 HDR10 (PQ)	HDR10 (PQ)
 HEIF / HEIC	HEIF / HEIC
 HEVC (H.265), con pérdida	HEVC (H.265), lossy
+Historial	History
+Historial de operaciones	Operation history
 Hoja de cálculo	Spreadsheet
+Hojas de cálculo	Spreadsheets
+Hoy	Today
+hoy, %1	today, %1
+Hubo problemas	There were problems
 Huella del móvil (la verás al conectar la primera vez):	Phone's fingerprint (you'll see it the first time you connect):
+Iconos	Icons
+Iconos como los de la versión de escritorio	Icons like the desktop version's
+Iconos de los archivos	File icons
+Iconos más grandes	Larger icons
+Iconos más grandes y más pequeños	Larger and smaller icons
+Iconos más pequeños	Smaller icons
+Iconos, Compacta, Lista, Lista detallada, Árbol y Columnas	Icons, Compact, List, Detailed list, Tree and Columns
 Idioma	Language
+Ignorar mayúsculas	Ignore case
+Iguales	Identical
 Imagen	Image
 Importar claves	Import keys
 Importar colors.toml	Import colors.toml
 Importar un archivo de claves…	Import a key file…
 Imágenes	Pictures
 Incluida	Included
+Incluir archivos ocultos	Include hidden files
+Incluir subcarpetas	Include subfolders
 Iniciar	Start
 Inicio	Home
 Instalador de Android	Android installer
+Instaladores APK	APK installers
 Interno · %1 libres	Internal · %1 free
+Intro abrir  ·  Espacio o Esc cerrar	Enter open  ·  Space or Esc close
+Invertir la selección	Invert the selection
+Ir a	Go to
 Ir a una carpeta	Go to a folder
 Ir a una carpeta…	Go to a folder…
+Ir a «%1»	Go to “%1”
 JPEG con pérdida	Lossy JPEG
 JPEG con pérdida · calidad ≈ %1 %	Lossy JPEG · quality ≈ %1 %
+La barra lateral, las pestañas, los dos paneles y los atajos de teclado de Luna para el ordenador.	The sidebar, the tabs, the two panes and the keyboard shortcuts of Luna for computers.
 La carpeta no está vacía	The folder isn't empty
+la carpeta no está vacía	the folder isn't empty
 La carpeta ya no existe	The folder no longer exists
 La clave de %1 no es la que se guardó. Puede que se haya reinstalado, 	The key of %1 isn't the one that was saved. It may have been reinstalled, 
+La expresión regular no es válida	The regular expression isn't valid
 La huella del servidor ha cambiado	The server's fingerprint has changed
 La papelera está vacía	The trash is empty
+La pestaña está fijada: suéltala para cerrarla	The tab is pinned: unpin it to close it
+la unidad es de solo lectura	the drive is read-only
+Las carpetas que más visitas y tus marcadores  ·  Intro abre  ·  Esc cierra	The folders you visit most and your bookmarks  ·  Enter opens  ·  Esc closes
 Las carpetas se borran con todo lo que contienen. No se puede deshacer.	Folders are deleted with everything inside them. This can't be undone.
+Las dos carpetas tienen lo mismo.	Both folders have the same.
+Las necesarias	As many as needed
+Las pestañas y las carpetas que tienes abiertas, para volver a ellas cuando quieras.	The tabs and folders you have open, to come back to them whenever you want.
 Las públicas de otras personas y las tuyas, para cifrar y descifrar como gpg	Other people's public keys and your own, to encrypt and decrypt like gpg
 Leer	Read
 Letra	Lyricist
 Leyendo los metadatos…	Reading the metadata…
+Leyendo…	Reading…
 Libro	Book
+Libros	Books
 Lista	List
+Lista detallada	Detailed list
 Lo eliminado del móvil y de los USB, para recuperarlo	What was deleted from the phone and USB drives, to get it back
 Lo mismo con las demás carpetas	The same for the other folders
 Lo mismo con los demás archivos	The same for the other files
+Lo más grande arriba	Largest first
+Lo más nuevo arriba	Newest first
 Lo que eliminas del móvil o de un USB viene aquí, en la carpeta .Trash-luna de cada uno.	What you delete from the phone or a USB drive comes here, in the .Trash-luna folder of each one.
+Lo que lleve más de %1 días	Whatever has been there more than %1 days
+Lo que lleve más tiempo en ella se elimina para siempre.	Whatever has been in it longer is deleted forever.
+Lo que ocupa cada una con todo lo que lleva dentro	What each one takes up with everything inside it
+Los de la versión de escritorio	The desktop version's
+Los de Omarchy y los de Luna, y los que te hagas tú.	Omarchy's and Luna's, and the ones you make.
 Los que empiezan por un punto	The ones that start with a dot
 Los RAR no se pueden abrir: su formato es cerrado	RAR archives can't be opened: the format is closed
 Lugares	Places
@@ -361,115 +608,203 @@ Luna %1	Luna %1
 Luna comparte el móvil por SFTP	Luna is sharing the phone over SFTP
 Luna necesita ver tus archivos	Luna needs to see your files
 Luna no puede mostrar esta imagen	Luna can't show this image
+Luna no tiene vista previa para «%1»	Luna has no preview for “%1”
 Luna se reinicia para cambiar de idioma	Luna restarts to change the language
 LZW, sin pérdida (hasta 256 colores)	LZW, lossless (up to 256 colors)
-Mantener ambos	Keep both
+Mantén pulsado un archivo y elige «Destacar» o un color: aparecerá aquí	Press and hold a file and choose “Star” or a color: it will show up here
 Manual	Manual
+Marcadores	Bookmarks
+Marcar todos menos el más antiguo	Tick all but the oldest
 Material You: ignora el tema elegido	Material You: ignores the chosen theme
+MAYÚSCULAS	UPPERCASE
+Mayúsculas	Capitals
+Medir lo que ocupan las carpetas en las vistas de lista	Measure the space folders take up in list views
 Megapíxeles	Megapixels
 Menos de 1 MB	Less than 1 MB
 Menú	Menu
+Menú de lo seleccionado	Menu of what is selected
+Menú de Luna	Luna menu
+Meses	Months
 Miniatura incrustada	Embedded thumbnail
+minúsculas	lowercase
+Mirando… %1	Looking… %1
 Modificado	Modified
+modificado %1	modified %1
 Modo	Mode
+Modo de vista	View mode
+Modo de vista: %1	View mode: %1
 Mono	Mono
+Morado	Purple
 Mostrar	Show
 Mostrar archivos ocultos	Show hidden files
+Mostrar en la carpeta	Show in folder
+Mostrar la barra lateral	Show the sidebar
+Mostrar también los iguales	Also show the identical ones
+Mostrar u ocultar archivos ocultos	Show or hide hidden files
 Mover	Move
+mover %1	move %1
+Mover %1 a la papelera (%2)	Move %1 to the trash (%2)
 Mover a	Move to
 Mover a la papelera	Move to trash
+mover a la papelera %1	move %1 to the trash
+Mover a la papelera al eliminar	Move to the trash when deleting
+Mover a «%1»	Move to “%1”
 Mover aquí	Move here
 Mover a…	Move to…
-Moviendo	Moving
-Moviendo a la papelera	Moving to the trash
+Moviendo %1	Moving %1
+Moviendo a la papelera %1	Moving %1 to the trash
 Más	More
 Más datos EXIF	More EXIF data
+Más de 1 GB	More than 1 GB
 Más de 100 MB	More than 100 MB
+Más nuevo en «%1»	Newer in “%1”
 Más opciones	More options
+Música	Music
 Nada coincide	Nothing matches
 Nada coincide con «%1»	Nothing matches “%1”
 Nada con esos filtros	Nothing with those filters
 Nadie conectado	Nobody connected
+Naranja	Orange
 Ninguna aplicación puede abrir este archivo	No application can open this file
+Ningún atajo casa con eso	No shortcut matches that
+No cabe: hacen falta %1 y quedan %2 libres	It doesn't fit: %1 are needed and %2 are free
 No disparado	Not fired
 No es un archivo cifrado con OpenPGP	Not an OpenPGP encrypted file
 No es un archivo comprimido que Luna conozca	Not an archive Luna knows
 No es un archivo de claves OpenPGP	Not an OpenPGP key file
 No está en el archivo	It's not in the archive
+no está en un almacenamiento con papelera	isn't on a storage with a trash
 No existe la carpeta «%1»	The folder “%1” doesn't exist
+No existe «%1»	“%1” doesn't exist
+No hay archivos repetidos.	There are no repeated files.
 No hay claves OpenPGP en ese archivo	There are no OpenPGP keys in that file
 No hay claves públicas en Luna. Impórtalas en Ajustes → Claves OpenPGP (un .asc de gpg --export).	There are no public keys in Luna. Import them in Settings → OpenPGP keys (an .asc from gpg --export).
 No hay nada aquí todavía	Nothing here yet
+no hay permiso	no permission
 No hay texto que enseñar: ábrelo con otra app	No text to show: open it with another app
+No marcar ninguno	Untick all
 No queda espacio en el servidor	No space left on the server
+no queda sitio	there's no room left
+No queda sitio en el destino: no se ha copiado todo	There's no room left at the destination: not everything has been copied
 No se ha pegado nada	Nothing was pasted
+no se ha podido apartar el que había	couldn't set aside the one that was there
 No se ha podido borrar %1	Couldn't delete %1
+No se ha podido buscar: %1	Couldn't search: %1
+No se ha podido con «%1»: %2	Couldn't do “%1”: %2
+No se ha podido copiar «%1»: %2	Couldn't copy “%1”: %2
 No se ha podido crear el archivo	Couldn't create the file
 No se ha podido crear la carpeta	Couldn't create the folder
 No se ha podido descargar	Couldn't download
+No se ha podido eliminar «%1»: %2	Couldn't delete “%1”: %2
 No se ha podido guardar la imagen	Couldn't save the image
 No se ha podido guardar «%1»	Couldn't save “%1”
+No se ha podido guardar «%1»: %2	Couldn't save “%1”: %2
 No se ha podido iniciar: %1	Couldn't start: %1
 No se ha podido leer «%1»	Couldn't read “%1”
-No se ha podido mover «%1» a la papelera	Couldn't move “%1” to the trash
-No se ha podido renombrar a «%1»	Couldn't rename to “%1”
+No se ha podido mover «%1» a la papelera: %2	Couldn't move “%1” to the trash: %2
+No se ha podido mover «%1»: %2	Couldn't move “%1”: %2
+no se ha podido poner en su sitio	couldn't put it in its place
 No se ha podido renombrar «%1»	Couldn't rename “%1”
-No se ha podido restaurar «%1»	Couldn't restore “%1”
-No se ha podido volver a llamar «%1»	Couldn't give “%1” its name back
+No se ha podido renombrar «%1»: %2	Couldn't rename “%1”: %2
+No se ha podido renombrar «%1»: ya existe «%2»	Couldn't rename “%1”: “%2” already exists
+No se ha podido restaurar «%1»: %2	Couldn't restore “%1”: %2
+No se han podido comparar: %1	Couldn't compare them: %1
+No se han podido guardar los espacios de trabajo: %1	Couldn't save the workspaces: %1
 No se puede abrir	Can't open
 No se puede abrir el PDF (¿tiene contraseña?)	Can't open the PDF (does it have a password?)
+No se puede abrir lo que ha mandado la otra aplicación	Can't open what the other app has sent
 No se puede copiar «%1» dentro de sí misma	Can't copy “%1” into itself
-No se puede crear la papelera en %1	Can't create the trash in %1
+no se puede crear la papelera en %1	can't create the trash in %1
 No se puede deshacer.	This can't be undone.
 No se puede leer	Can't be read
 No se puede mover «%1» dentro de sí misma	Can't move “%1” into itself
-No se puede recrear %1	Can't recreate %1
+no se puede recrear %1	can't recreate %1
 no sirve para cifrar	can't encrypt
+No tiene carpetas	No folders inside
+No tocar la extensión	Keep the extension
 Nombre	Name
 Nombre (opcional)	Name (optional)
+Nombre de archivo	File name
 Normalmente sin comprimir	Usually uncompressed
 Nueva	New
 Nueva carpeta	New folder
+Nueva carpeta…	New folder…
 Nueva contraseña	New password
 Nueva pestaña	New tab
 Nuevo archivo	New file
 Nuevo archivo vacío	New empty file
 Nuevo servidor	New server
 Nuevo tema	New theme
-Nuevo: %1 · %2	New: %1 · %2
-Numerar	Number
+Nuevo: %1	New: %1
+Numerar por	Number by
+Nunca	Never
 o que alguien se esté haciendo pasar por él. Conéctate solo si sabes por qué ha cambiado.	or someone may be pretending to be it. Only connect if you know why it changed.
 Objetivo	Lens
 Octal	Octal
+Ocultar	Hide
+ocupa más de 4 GB y esta unidad (FAT32) no los admite	it takes up more than 4 GB and this drive (FAT32) doesn't allow it
 Omarchy	Omarchy
+Omitir	Skip
 Opciones de %1	Options for %1
+Opciones de la pestaña	Tab options
+Operaciones	Operations
+Operaciones terminadas	Finished operations
+Orden descendente	Descending order
 Ordenar por	Sort by
+Ordenar y agrupar…	Sort and group…
+Origen	Source
 Oscuro	Dark
+Otra carpeta…	Another folder…
 Otro (todas las aplicaciones)	Other (all applications)
 Otro programa lo tiene abierto	Another program has it open
 Otros	Others
 Paisaje	Landscape
+Palabra completa	Whole word
+Paleta de comandos	Command palette
+Paleta de comandos…	Command palette…
 Paleta indexada	Indexed palette
 Papelera	Trash
 Para abrir lo que te envían a ti, importa tu clave secreta (gpg --armor --export-secret-keys); 	To open what is sent to you, import your secret key (gpg --armor --export-secret-keys); 
 Para cifrar para otras personas, importa sus claves públicas (gpg --armor --export correo > clave.asc). 	To encrypt for other people, import their public keys (gpg --armor --export email > key.asc). 
 Para entrar en el móvil desde el PC	To get into the phone from the PC
+Para entrar en sus archivos desde el ordenador, por SFTP	To get to its files from the computer, over SFTP
+Para entrar en sus archivos desde el ordenador.	To get to its files from the computer.
 Para estas personas (sus claves públicas)	For these people (their public keys)
 Para explorar el almacenamiento, los pendrives y los discos USB, Android pide activar 	To browse the storage, USB sticks and USB drives, Android asks you to turn on 
+Pasar al otro panel	Switch to the other pane
 Pausa	Pause
 PCM (sin comprimir)	PCM (uncompressed)
+PDF	PDF
 Pega el contenido de ~/.ssh/id_ed25519.pub del PC para entrar sin contraseña	Paste the contents of the PC's ~/.ssh/id_ed25519.pub to log in without a password
+Pegar	Paste
 Pegar aquí	Paste here
+Pegar dentro	Paste into
+Pegar lo copiado en otra aplicación	Paste what was copied in another app
 Permisos	Permissions
 Permisos cambiados	Permissions changed
 Permisos de «%1»	Permissions of “%1”
+pestaña	tab
+Pestaña nueva	New tab
+Pestaña nueva (Ctrl+T)	New tab (Ctrl+T)
+Pestaña nueva y cerrar pestaña	New tab and close tab
+Pestaña siguiente	Next tab
 Pestañas	Tabs
+pestañas	tabs
+Pestañas y espacios de trabajo	Tabs and workspaces
 Pista	Track
 Pista de audio	Audio track
 Pista de vídeo	Video track
+Plantilla	Template
 Plegar	Collapse
+Plegar todo	Collapse all
 Podrás volver a importarla.	You can import it again.
+Poner	Put it
+Por defecto	Default
+Por fecha	By date
+Por meses	By month
+Por tipo	By type
 Portada	Cover
+Presentaciones	Presentations
 Presentación	Presentation
 Prioridad a la apertura	Aperture priority
 Prioridad a la velocidad	Shutter priority
@@ -483,52 +818,81 @@ Puerto	Port
 Página %1	Page %1
 píxeles por cm	pixels per cm
 Pública	Public
-Quedará así:	It will look like this:
+quedan %1	%1 left
 Quitado de favoritos	Removed from favorites
 Quitar	Remove
+Quitar de destacados	Remove from starred
 Quitar de favoritos	Remove from favorites
+Quitar de marcadores	Remove from bookmarks
+Quitar etiqueta	Remove label
+Quitar los filtros	Clear the filters
 Qué ocupa espacio	What's taking up space
 Qué ve el PC	What the PC sees
 Rango dinámico	Dynamic range
 Raíz	Root
+Raíz (/)	Root (/)
 Raíz del sistema	System root
 Recientes	Recent
+Recordar las pestañas al cerrar	Remember tabs on close
+Recuperar la pestaña cerrada	Reopen closed tab
+Recuperar la última pestaña cerrada	Reopen the last closed tab
+Recuperar las pestañas	Bring the tabs back
 Red	Network
-Reduciendo	Reducing
+Red y cifrado	Network and encryption
+Reduciendo %1	Resizing %1
 Reducir	Reduce
 Reducir tamaño	Reduce size
 Reducir tamaño…	Reduce size…
 Reemplazar	Replace
 Reemplazar por	Replace with
-Reemplazar texto	Replace text
 Rehacer	Redo
-Rehaciendo	Redoing
+Rehacer %1	Redo %1
+Rehaciendo %1	Redoing %1
+Rehecho: %1	Redone: %1
 Reintentar	Retry
 Renombrado a «%1»	Renamed to “%1”
+Renombrando %1	Renaming %1
 Renombrar	Rename
+renombrar %1	rename %1
 Renombrar %1 elementos	Rename %1 items
-Renombrar en lote	Batch rename
+Renombrar (en lote, con varios)	Rename (in a batch, with several)
 Renombrar en lote…	Batch rename…
 Renombrar…	Rename…
 Repítela	Repeat it
 Resolución	Resolution
 Resolución de impresión	Print resolution
-Restaurando	Restoring
+Restablecer al 100 %	Reset to 100%
+Restaurando %1	Restoring %1
 Restaurar	Restore
+restaurar %1	restore %1
 Restaurar o vaciar	Restore or empty
+resultado	result
+resultados	results
 Retrato	Portrait
 RGB con transparencia	RGB with transparency
+Rojo	Red
 Rotación	Rotation
 Ruta copiada	Path copied
-Ruta no válida	Invalid path
+ruta no válida	invalid path
+Rutas copiadas	Paths copied
 Salir de la selección	Leave selection
-Saltar	Skip
+Saltar al archivo que empieza así	Jump to the file that starts with that
 salvo a los servidores que tú añadas.	except to the servers you add.
 Saturación	Saturation
+Se copia lo marcado que falta en un lado o es más nuevo en el otro; lo más viejo se reemplaza. Nada se borra.	What is ticked and missing on one side or newer on the other is copied; the older one is replaced. Nothing is deleted.
 Se crea una copia en ese formato; el original no cambia.	A copy is made in that format; the original doesn't change.
+Se elimina para siempre. Luna lo mira al abrirse y cada seis horas mientras está abierta.	It's deleted forever. Luna checks when it opens and every six hours while it's open.
+Se eliminan %1. No se puede deshacer.	%1 will be deleted. It can't be undone.
+Se guarda al momento · Esc: cerrar	Saved as you go · Esc: close
 se guarda dentro de Luna, protegida con su frase.	it's kept inside Luna, protected by its passphrase.
+se ha cortado la conexión	the connection was lost
+Se ha cortado la conexión con el servidor	The connection to the server was lost
+Se ha perdido el acceso a «%1»: no se ha copiado todo	Lost access to “%1”: not everything has been copied
+se ha quedado a medias	it was left half done
 Secuencial (baseline)	Sequential (baseline)
 Secuencial extendida	Extended sequential
+seleccionado	selected
+seleccionados	selected
 Seleccionar	Select
 Seleccionar todo	Select all
 Selección	Selection
@@ -540,46 +904,80 @@ Servidor desconocido	Unknown server
 Servidor nuevo	New server
 Servidor SFTP	SFTP server
 Servidor SFTP del móvil	Phone's SFTP server
+Servidor SFTP…	SFTP server…
+Servidores	Servers
 Setgid	Setgid
 Setuid	Setuid
 SFTP (SSH)	SFTP (SSH)
 SFTP, SMB (Windows, NAS) o FTP: tu PC, una Raspberry…	SFTP, SMB (Windows, NAS) or FTP: your PC, a Raspberry Pi…
 sftp://%1:%2 · toca para ver los datos	sftp://%1:%2 · tap to see the details
+Si no, Luna se ve como en el móvil.	If not, Luna looks like it does on the phone.
+Siempre	Always
+Sin agrupar	Not grouped
+Sin coincidencias	No matches
+Sin fecha	No date
 Sin permiso para leer esta carpeta	No permission to read this folder
 Sin permiso para leer esta carpeta.\nEs del sistema: Android solo deja entrar con root.	No permission to read this folder.\nIt belongs to the system: Android only lets root in.
 Sin pérdida	Lossless
+Sin resultados	No results
+Sincronizar las dos	Sync both
 SMB (Windows, NAS)	SMB (Windows, NAS)
 Software	Software
+Software libre, con licencia GPL-3.0.	Free software, licensed under GPL-3.0.
+Solo en «%1»	Only in “%1”
+Solo la primera	Only the first
 Solo lectura	Read only
 Solo SFTP: no hay terminal ni redirección de puertos. El servidor sigue activo con la pantalla apagada 	SFTP only: no terminal or port forwarding. The server keeps running with the screen off 
+Soltar pestaña	Unpin tab
 ssh-ed25519 AAAA… julss@pc	ssh-ed25519 AAAA… julss@pc
 Sticky	Sticky
+Subiendo %1	Uploading %1
 Subir	Up
 Submuestreo	Subsampling
 Subtítulos	Subtitles
 Sí	Yes
 Sí (APNG)	Yes (APNG)
 Tamaño	Size
+Tamaño de las carpetas	Folder sizes
+Tamaño de letra	Letter size
+Tamaño de los iconos	Icon size
+Tamaño en las listas	Size in lists
+Tamaño mínimo	Minimum size
 También a todo lo que hay dentro	Also to everything inside
 tar.xz (más pequeño, más lento)	tar.xz (smaller, slower)
 Tarjeta SD	SD card
 Tema	Theme
+Tema y colores	Theme and colors
 Tema «%1» importado	Theme “%1” imported
 Temas	Themes
+Terminado	Completed
 Texto	Text
 Texto dentro de los archivos	Text inside the files
+Texto e idioma	Text and language
+texto grande	large text
 Texto secundario	Secondary text
 Textos, Markdown, comprimidos y documentos de Office se abren en la vista previa de Luna	Texts, Markdown, archives and Office documents open in Luna's preview
+Tiempo restante	Time remaining
 Tipo	Type
 Tipo %1	Type %1
+Tipos de letra	Fonts
 Toca para seleccionar	Tap to select
 Toca una carpeta para ver qué hay dentro; mantén pulsado para abrirla.	Tap a folder to see what's inside; long-press to open it.
+Toda la música	All music
+Todas las fotos	All photos
+Todavía no hay operaciones.	No operations yet.
+Todos los comprimidos	All archives
+Todos los documentos	All documents
+Todos los vídeos	All videos
 Tono	Hue
+Transferencias	Transfers
 Transparencia	Transparency
 Tuya (pública y secreta)	Yours (public and secret)
 Tuyo	Yours
 Título	Title
 Ubicación	Location
+Ubicación original	Original location
+Un dibujo por tipo	One drawing per type
 Una copia con el lado largo como mucho de:	A copy with the long side at most:
 Una de las claves ya no puede cifrar	One of the keys can no longer encrypt
 Unidad USB	USB drive
@@ -589,14 +987,27 @@ Usuario (DOMINIO\\usuario; vacío = invitado)	User (DOMAIN\\user; empty = guest)
 Usuario (vacío = anónimo)	User (empty = anonymous)
 Usuario o contraseña incorrectos	Wrong user name or password
 Usuario, contraseña, claves y qué carpeta ve el PC	User, password, keys and which folder the PC sees
-Vaciando la papelera	Emptying the trash
+Vaciar el historial	Clear the history
 Vaciar la papelera	Empty the trash
+Vaciar la papelera sola	Empty the trash by itself
+Vaciar papelera	Empty trash
+Vaciarla sola	Empty it by itself
 Vacía	Empty
 Ve a otra carpeta y pulsa Pegar	Go to another folder and tap Paste
 Ve a otra carpeta y pulsa Pegar para moverlo	Go to another folder and tap Paste to move it
+Velocidad	Speed
+Ventana	Window
+Ver	Show
 Ver en el mapa	View on the map
+Ver las operaciones	See the operations
+Ver lo que ocupan las carpetas	Show the space folders take up
 Ver todos	See all
+Verde	Green
+Vista	View
+Vista dividida	Split view
+Vista dividida (F3)	Split view (F3)
 Vista previa	Preview
+Vista: %1	View: %1
 Volver	Back
 VP8 y VP8L (mixta)	VP8 and VP8L (mixed)
 VP8, con pérdida	VP8, lossy
@@ -605,27 +1016,32 @@ Vídeo	Video
 Vídeos	Videos
 Ya existe	Already exists
 Ya existe «%1»	“%1” already exists
-Ya hay algo en «%1»: no se puede deshacer	There's already something at “%1”: it can't be undone
+Ya existe «%1»: toca para decidir	“%1” already exists: tap to decide
+Ya hay algo en «%1»: «%2» se queda donde está	There's already something at “%1”: “%2” stays where it is
 Ya hay una carpeta «%1»	There's already a folder “%1”
+Ya hay uno que se llama así: lo sustituye.	There's already one with that name: this replaces it.
+ya no está	it's no longer there
+ya no está en la papelera	it's no longer in the trash
+zoom	zoom
 Zoom digital	Digital zoom
+{nombre}: el nombre actual · {n}: el número · {fecha}: la fecha de modificación (AAAA-MM-DD)	{nombre}: the current name · {n}: the number · {fecha}: the modification date (YYYY-MM-DD)
 ¡La huella del servidor ha cambiado!	The server's fingerprint has changed!
-«%1» a la papelera	“%1” to the trash
-«%1» eliminado	“%1” deleted
-«%1» eliminado para siempre	“%1” deleted forever
+«%1» es un enlace a una carpeta que lo contiene: no se ha copiado	“%1” is a link to a folder that contains it: not copied
 «%1» girada	“%1” rotated
 «%1» no es una carpeta compartida	“%1” isn't a shared folder
-«%1» no está en un almacenamiento con papelera	“%1” isn't on a storage with a trash
-«%1» restaurado en %2	“%1” restored to %2
+«%1» no se puede reemplazar por sí mismo	“%1” can't replace itself
+«%1» se ha copiado, pero no se ha podido borrar el original: %2	“%1” has been copied, but the original couldn't be deleted: %2
+«%1» se ha quedado como «%2»	“%1” has ended up as “%2”
+«%1» y «%2»	“%1” and “%2”
 «%1» ya no está	“%1” is gone
-«%1» ya no está vacía: no se deshace	“%1” is no longer empty: not undone
+«%1» ya tiene algo dentro: no se deshace	“%1” already has something inside: not undone
 «Combinar» mete lo nuevo dentro de la que ya está y pregunta por cada archivo repetido.	“Merge” puts the new one inside the existing one and asks about each repeated file.
 «Permitir acceso para gestionar todos los archivos». Luna no envía nada a ningún sitio 	“Allow access to manage all files”. Luna sends nothing anywhere 
 ¿Borrar la clave de %1?	Delete the key of %1?
 ¿Eliminar %1 elementos definitivamente?	Delete %1 items permanently?
-¿Eliminar %1 elementos?	Delete %1 items?
 ¿Eliminar %1 para siempre?	Delete %1 forever?
 ¿Eliminar «%1» definitivamente?	Delete “%1” permanently?
-¿Eliminar «%1»?	Delete “%1”?
+¿Eliminar «%1» para siempre?	Delete “%1” forever?
 ¿Vaciar la papelera?	Empty the trash?
 Álbum	Album
 Árbol	Tree
@@ -633,5 +1049,6 @@ Zoom digital	Digital zoom
 Últimas 24 horas	Last 24 hours
 Último año	Last year
 Último mes	Last month
-Buscar servidores en tu red	Find servers on your network
-Android pide permiso para ver los dispositivos de tu Wi-Fi	Android asks for permission to see the devices on your Wi-Fi
+… y %1 más	… and %1 more
+← Copiar a «%1»	← Copy to “%1”
+←/→ anterior y siguiente  ·  Intro abrir  ·  Espacio o Esc cerrar	←/→ previous and next  ·  Enter open  ·  Space or Esc close

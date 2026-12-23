@@ -168,15 +168,15 @@ object Archives {
         when (type(f)) {
             Type.ZIP -> zip(f).use { z ->
                 val all = z.entries.toList()
-                ops.begin(tr("Extrayendo"), all.sumOf { it.size.coerceAtLeast(0) })
+                ops.begin(tr("Extrayendo «%1»", f.name), all.sumOf { it.size.coerceAtLeast(0) }, bytes = true)
                 for (e in all) z.getInputStream(e).use { one(e.name, e.isDirectory, e.time, it) }
             }
             Type.SEVEN_Z -> sevenZ(f).use { z ->
-                ops.begin(tr("Extrayendo"), z.entries.sumOf { it.size })
+                ops.begin(tr("Extrayendo «%1»", f.name), z.entries.sumOf { it.size }, bytes = true)
                 for (e in z.entries) z.getInputStream(e).use { one(e.name, e.isDirectory, if (e.hasLastModifiedDate) e.lastModifiedDate.time else 0, it) }
             }
             Type.STREAM -> {
-                ops.begin(tr("Extrayendo"))
+                ops.begin(tr("Extrayendo «%1»", f.name), bytes = true)
                 // like stream(), but one() suspends, so it can't go in its plain lambdas
                 var input: InputStream = BufferedInputStream(FileInputStream(f))
                 try {
@@ -234,7 +234,7 @@ object Archives {
                                 }
                             }
                             z.closeArchiveEntry()
-                            if (e.isDir) for (c in vfs.list(e.path)) add(c, "$name/")
+                            if (e.isDir && !e.isLink) for (c in vfs.list(e.path)) add(c, "$name/")
                         }
                         for (e in entries) add(e, "")
                     }
@@ -269,7 +269,8 @@ object Archives {
             if (e.isDir) {
                 out.putArchiveEntry(make(name, e))
                 out.closeArchiveEntry()
-                for (c in vfs.list(e.path)) add(c, "$name/")
+                // a link isn't followed: one that points back up would never end
+                if (!e.isLink) for (c in vfs.list(e.path)) add(c, "$name/")
             } else {
                 ops.current(e.name)
                 out.putArchiveEntry(make(name, e))

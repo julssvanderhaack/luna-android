@@ -145,6 +145,8 @@ class SftpVfs(override val server: Server, private val session: ClientSession, p
         return true
     }
 
+    override fun realPath(path: String): String = runCatching { sftp.canonicalPath(path) }.getOrDefault(path)
+
     override fun deleteOne(path: String, isDir: Boolean) = if (isDir) sftp.rmdir(path) else sftp.remove(path)
 
     override fun openRead(path: String): InputStream = sftp.read(path)

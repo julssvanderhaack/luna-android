@@ -14,8 +14,8 @@ android {
         // 30: "all files access", the only way to reach USB drives by path
         minSdk = 30
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.5.0"
+        versionCode = 8
+        versionName = "0.6.0"
     }
 
     // The release key lives outside the repo (~/.android/luna-release.properties):

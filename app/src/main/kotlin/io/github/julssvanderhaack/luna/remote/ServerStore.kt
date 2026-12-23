@@ -1,6 +1,7 @@
 package io.github.julssvanderhaack.luna.remote
 
 import io.github.julssvanderhaack.luna.tr
+import io.github.julssvanderhaack.luna.fs.writeWhole
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -92,7 +93,7 @@ class ServerStore(dir: File) {
     }
 
     private fun write(list: List<Server>) {
-        file.writeText(JSONArray(list.map { it.toJson() }).toString(1))
+        file.writeWhole(JSONArray(list.map { it.toJson() }).toString(1))
         _servers.value = list
     }
 
@@ -106,7 +107,7 @@ class ServerStore(dir: File) {
 
     @Synchronized
     fun trust(hostPort: String, fingerprint: String) {
-        hostsFile.writeText(hosts().put(hostPort, fingerprint).toString(1))
+        hostsFile.writeWhole(hosts().put(hostPort, fingerprint).toString(1))
     }
 
     private fun hosts() = runCatching { JSONObject(hostsFile.readText()) }.getOrDefault(JSONObject())

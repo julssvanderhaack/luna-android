@@ -33,19 +33,14 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Android
-import androidx.compose.material.icons.rounded.AudioFile
-import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.WifiFind
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Eject
-import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lan
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SdCard
@@ -108,6 +103,7 @@ fun HomeScreen(vm: MainViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val serverState by SftpServerService.state.collectAsStateWithLifecycle()
     val found by vm.found.collectAsStateWithLifecycle()
+    val labels by vm.labels.collectAsStateWithLifecycle()
     var seesNetwork by remember { mutableStateOf(vm.luna.discovery.allowed()) }
     val askNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         seesNetwork = ok
@@ -126,7 +122,7 @@ fun HomeScreen(vm: MainViewModel) {
                 navigationIcon = { DrawerButton() },
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(painterResource(R.mipmap.ic_launcher_round), null, modifier = Modifier.size(30.dp))
+                        Image(painterResource(R.mipmap.ic_luna), null, modifier = Modifier.size(30.dp))
                         Text(tr("Luna"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
                     }
                 },
@@ -182,6 +178,11 @@ fun HomeScreen(vm: MainViewModel) {
                         onLongClick = { vm.toggleFavorite(loc); vm.say(tr("Quitado de favoritos")) },
                     ) { vm.browse(loc) }
                 }
+            }
+            if (labels.starred.isNotEmpty()) item {
+                NavRow(
+                    Icons.Rounded.Bookmark, tr("Destacados"), plural(labels.starred.size, "elemento", "elementos"),
+                ) { vm.browse(Loc.Labelled(null)) }
             }
             item { SectionTitle(tr("Red")) }
             items(servers.sortedBy { it.title.lowercase() }, key = { it.id }) { s -> ServerRow(vm, s) }

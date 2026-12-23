@@ -1,5 +1,6 @@
 package io.github.julssvanderhaack.luna.fs
 
+import io.github.julssvanderhaack.luna.tr
 import android.content.ContentResolver
 import android.content.Context
 import android.os.Bundle
@@ -8,14 +9,14 @@ import android.provider.MediaStore.Files.FileColumns
 
 /** The home screen's shortcuts, answered by MediaStore instead of walking the disk. */
 enum class Category(val title: String, val media: Boolean) {
-    RECENT("Recientes", false),
-    CAMERA("Cámara", true),
-    IMAGES("Imágenes", true),
-    VIDEOS("Vídeos", true),
-    AUDIO("Audio", false),
-    DOCUMENTS("Documentos", false),
-    APKS("Instaladores APK", false),
-    ARCHIVES("Comprimidos", false),
+    RECENT(tr("Recientes"), false),
+    CAMERA(tr("Cámara"), true),
+    IMAGES(tr("Imágenes"), true),
+    VIDEOS(tr("Vídeos"), true),
+    AUDIO(tr("Audio"), false),
+    DOCUMENTS(tr("Documentos"), false),
+    APKS(tr("Instaladores APK"), false),
+    ARCHIVES(tr("Comprimidos"), false),
 }
 
 object MediaQueries {

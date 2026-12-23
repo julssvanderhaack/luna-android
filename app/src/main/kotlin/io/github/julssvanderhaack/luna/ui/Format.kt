@@ -22,6 +22,19 @@ fun formatSize(bytes: Long): String {
     return if (v < 10) String.format(ES, "%.1f %s", v, units[i]) else String.format(ES, "%.0f %s", v, units[i])
 }
 
+/** "35 MB/s". */
+fun formatSpeed(bytesPerSecond: Double) = "${formatSize(bytesPerSecond.toLong())}/s"
+
+/** What's left: "12 s", "5 min 40 s", "2 h 5 min"; rounded up, so it doesn't sit at zero. */
+fun formatLeft(seconds: Double): String {
+    val s = kotlin.math.ceil(seconds).toLong().coerceAtLeast(1)
+    return when {
+        s < 60 -> "$s s"
+        s < 3600 -> "${s / 60} min" + if (s % 60 > 0) " ${s % 60} s" else ""
+        else -> "${s / 3600} h" + if (s % 3600 >= 60) " ${s % 3600 / 60} min" else ""
+    }
+}
+
 /** Formatters and calendars are slow to make and not thread-safe: one set per thread, reused. */
 private class DateTools {
     val time = SimpleDateFormat("HH:mm", ES)
@@ -46,6 +59,23 @@ fun formatDate(millis: Long, now: Long = System.currentTimeMillis()): String {
         sameYear && dayDiff == 1 -> tr("ayer")
         sameYear -> t.day.format(date).trimEnd('.')
         else -> t.full.format(date).replace(".", "")
+    }
+}
+
+/** For the lists of desktop mode, which have room: «hoy, 10:01», «ayer, 22:15», «12 oct, 9:30», «12 oct 2024». */
+fun formatWhen(millis: Long, now: Long = System.currentTimeMillis()): String {
+    if (millis <= 0) return ""
+    val t = dateTools.get()!!
+    val c = t.c.apply { timeInMillis = millis }
+    val n = t.n.apply { timeInMillis = now }
+    val date = Date(millis)
+    val time = t.time.format(date)
+    val days = n.get(Calendar.DAY_OF_YEAR) - c.get(Calendar.DAY_OF_YEAR)
+    return when {
+        c.get(Calendar.YEAR) != n.get(Calendar.YEAR) -> t.full.format(date).replace(".", "")
+        days == 0 -> tr("hoy, %1", time)
+        days == 1 -> tr("ayer, %1", time)
+        else -> "${t.day.format(date).trimEnd('.')}, $time"
     }
 }
 

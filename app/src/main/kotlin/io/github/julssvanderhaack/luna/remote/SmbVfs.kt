@@ -42,6 +42,7 @@ class SmbVfs private constructor(
     override val id = "sftp:${server.id}"
     override val isOpen get() = connection.isConnected && share.isConnected
     override val home get() = server.startPath.ifBlank { "/" }
+    override val ignoresCase get() = true
 
     override fun close() {
         runCatching { share.close() }
@@ -131,8 +132,10 @@ class SmbVfs private constructor(
         )
         object : FilterOutputStream(f.outputStream) {
             override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
-            override fun close() {
-                runCatching { super.close() }
+            // the last bytes go out here: if they don't get there, whoever is copying has to know
+            override fun close() = try {
+                super.close()
+            } finally {
                 f.close()
             }
         }

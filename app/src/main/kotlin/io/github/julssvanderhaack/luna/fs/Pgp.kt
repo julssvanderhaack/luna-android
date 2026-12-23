@@ -202,9 +202,10 @@ object Pgp {
     }
 
     private fun encryptedList(input: InputStream): PGPEncryptedDataList {
-        val f = PGPObjectFactory(PGPUtil.getDecoderStream(input), BcKeyFingerprintCalculator())
+        // what isn't OpenPGP at all fails in here already
+        val f = runCatching { PGPObjectFactory(PGPUtil.getDecoderStream(input), BcKeyFingerprintCalculator()) }.getOrNull()
         while (true) {
-            when (val o = runCatching { f.nextObject() }.getOrNull()) {
+            when (val o = runCatching { f?.nextObject() }.getOrNull()) {
                 is PGPEncryptedDataList -> return o
                 is PGPMarker -> continue
                 else -> throw IOException(tr("No es un archivo cifrado con OpenPGP"))
@@ -271,7 +272,7 @@ object Pgp {
                     // drain what body left, or the integrity check can't run
                     val rest = o.inputStream
                     val sink = ByteArray(8192)
-                    while (rest.read(sink) >= 0) Unit
+                    while (rest.read(sink) >= 0) { /* nothing to do with it */ }
                     break
                 }
                 else -> throw IOException(tr("Contenido OpenPGP desconocido"))

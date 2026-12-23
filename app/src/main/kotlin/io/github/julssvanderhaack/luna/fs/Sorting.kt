@@ -44,14 +44,14 @@ fun naturalCompareFolded(x: String, y: String): Int {
     return (x.length - i) - (y.length - j)
 }
 
-fun sortEntries(list: List<FileEntry>, order: SortOrder): List<FileEntry> {
+fun sortEntries(list: List<FileEntry>, order: SortOrder, size: (FileEntry) -> Long = { if (it.isDir) -1 else it.size }): List<FileEntry> {
     // fold each name once, not on every comparison (a 2000-file folder makes ~40 000)
     class Keyed(val e: FileEntry, val key: String)
     val byName = Comparator<Keyed> { a, b -> naturalCompareFolded(a.key, b.key) }
     val main: Comparator<Keyed> = when (order.by) {
         SortBy.NAME -> byName
         SortBy.DATE -> compareBy<Keyed> { it.e.modified }.then(byName)
-        SortBy.SIZE -> compareBy<Keyed> { if (it.e.isDir) -1 else it.e.size }.then(byName)
+        SortBy.SIZE -> compareBy<Keyed> { size(it.e) }.then(byName)
         SortBy.TYPE -> compareBy<Keyed> { it.e.ext }.then(byName)
     }
     val directed = if (order.descending) main.reversed() else main

@@ -6,7 +6,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** A connected server, whatever its protocol. */
 interface RemoteVfs : Vfs {
     val server: Server
-    val isOpen: Boolean
+    override val isOpen: Boolean
     /** Where browsing starts. */
     val home: String
     fun close()
@@ -36,6 +36,8 @@ class Remotes(private val store: ServerStore) {
         others[s.id] = vfs
         return vfs
     }
+
+    fun isOpen(serverId: String) = sftp.connected(serverId) != null || others[serverId]?.isOpen == true
 
     fun disconnect(serverId: String) {
         sftp.disconnect(serverId)

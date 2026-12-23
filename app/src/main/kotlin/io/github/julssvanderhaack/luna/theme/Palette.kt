@@ -60,6 +60,9 @@ fun readableOn(bg: Rgb, first: Rgb, second: Rgb): Rgb {
     return (candidates + listOf(Rgb.WHITE, Rgb.BLACK)).maxBy { contrast(it, bg) }
 }
 
+/** [c], moved toward [to] only as much as it needs to be read on [bg]. */
+fun legibleOn(bg: Rgb, c: Rgb, to: Rgb, least: Double = 4.5): Rgb = (0..9).map { c.mix(to, it / 10.0) }.firstOrNull { contrast(it, bg) >= least } ?: to
+
 /**
  * An Omarchy colors.toml: the raw key → value map, as in the file, so that
  * keys the app doesn't use survive an edit + export round trip.
@@ -88,7 +91,7 @@ data class Palette(
         val bgDarker = color("darker_background") ?: bgDark.mix(if (dark) Rgb.BLACK else Rgb.WHITE, 0.25)
         var fgDim = color("dark_foreground") ?: color("color8") ?: fg.mix(bg, 0.5)
         // fgDim in some themes is nearly the background; keep it readable
-        if (abs(fgDim.luminance() - bg.luminance()) < 0.08 || contrast(fgDim, bg) < 2.5) fgDim = fg.mix(bg, 0.45)
+        if (abs(fgDim.luminance() - bg.luminance()) < 0.08 || contrast(fgDim, bg) < 2.5) fgDim = legibleOn(bg, fg.mix(bg, 0.45), fg, 2.5)
         val accent = color("accent") ?: color("blue") ?: color("color4") ?: Rgb(0x7aa2f7)
         val selection = color("selection") ?: color("selection_background") ?: bgLight.mix(toward, 0.08)
         val onSelection = color("selection_foreground")?.takeIf { contrast(it, selection) >= 3.0 }
@@ -110,7 +113,8 @@ data class Palette(
             foreground = fg,
             foregroundDim = fgDim,
             accent = accent,
-            onAccent = readableOn(accent, bg, fg),
+            // the ones that come from the desktop say it themselves
+            onAccent = color("on_accent")?.takeIf { contrast(it, accent) >= 3.0 } ?: readableOn(accent, bg, fg),
             selection = selection,
             onSelection = onSelection,
             muted = muted,

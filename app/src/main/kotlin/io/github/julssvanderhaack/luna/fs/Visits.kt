@@ -37,12 +37,22 @@ class Visits(dir: File) {
         save()
     }
 
+    /** Folders that move keep their score: [moves] are keys, old → new. */
+    @Synchronized
+    fun follow(moves: List<Pair<String, String>>) {
+        val changed = map.keys.associateWith { followed(it, moves) }.filter { (a, b) -> a != b }
+        if (changed.isEmpty()) return
+        val out = changed.keys.associateWith { map.remove(it)!! }
+        changed.forEach { (a, b) -> map[b] = out.getValue(a) }
+        save()
+    }
+
     @Synchronized
     fun save() {
         dirty = 0
         val o = JSONObject()
         map.forEach { (k, v) -> o.put(k, org.json.JSONArray().put(v.count).put(v.last)) }
-        runCatching { file.writeText(o.toString()) }
+        runCatching { file.writeWhole(o.toString()) }
     }
 
     /** Every key with its score right now. */
