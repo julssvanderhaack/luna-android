@@ -14,11 +14,13 @@ import io.github.julssvanderhaack.luna.ui.Thumbs
 import io.github.julssvanderhaack.luna.fs.DirSizes
 import io.github.julssvanderhaack.luna.fs.LabelStore
 import io.github.julssvanderhaack.luna.fs.Trash
+import io.github.julssvanderhaack.luna.ui.Clip
 import io.github.julssvanderhaack.luna.ui.SessionStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -46,9 +48,24 @@ class LunaApp : Application() {
     val operations = Operations(this, scope)
     val sizes = DirSizes(scope)
 
-    /** Luna is on screen. */
+    /** How many of Luna's windows are on screen: on a desktop there can be several. */
     @Volatile
-    var visible = false
+    var windows = 0
+        private set
+    val visible get() = windows > 0
+
+    /** What's been copied or cut, to be pasted in any of them; and when, because what another app copies later goes before it. */
+    val clip = MutableStateFlow<Clip?>(null)
+    var clipAt = 0L
+
+    /** The servers of the Wi-Fi are looked for only while there's a window to see them in. */
+    fun windowShown() {
+        if (windows++ == 0) discovery.start()
+    }
+
+    fun windowHidden() {
+        if (--windows == 0) discovery.stop()
+    }
 
     override fun onCreate() {
         super.onCreate()

@@ -58,6 +58,7 @@ import io.github.julssvanderhaack.luna.remote.Found
 import io.github.julssvanderhaack.luna.remote.Server
 import io.github.julssvanderhaack.luna.settings.AppSettings
 import io.github.julssvanderhaack.luna.settings.DeskSettings
+import io.github.julssvanderhaack.luna.settings.IconStyle
 import io.github.julssvanderhaack.luna.settings.ServerConfig
 import io.github.julssvanderhaack.luna.settings.ViewMode
 import io.github.julssvanderhaack.luna.theme.Palette
@@ -85,6 +86,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 
 /** The usual top-level folders of an Android root file system. */
 private val ROOT_DIRS = listOf(
@@ -277,10 +279,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         arrange(built[l.current.coerceIn(built.indices)])
     }
 
+    /** «Ventana nueva»: one more besides the first, whose tabs are the ones that are remembered. */
+    private var apart = false
     private var remembering: Job? = null
 
     /** Writes the tabs down a moment after they change. */
     fun remember() {
+        if (apart) return
         remembering?.cancel()
         remembering = luna.scope.launch {
             delay(800)
@@ -293,6 +298,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The same, without waiting: Luna is leaving the screen and may not come back. */
     fun rememberNow() {
+        if (apart) return
         remembering?.cancel()
         val l = layout()
         luna.sessions.save(l, settings.value.restoreTabs && l.worthKeeping)
@@ -314,13 +320,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (restored) return
         restored = true
         val (l, again) = luna.sessions.last() ?: return
-        if (!same && !again) return
+        if (same || again) put(l)
+    }
+
+    private fun put(l: Layout) {
         nextTab = (l.tabs.maxOf { it.id } + 1).coerceAtLeast(nextTab)
         val built = l.tabs.map { build(it) }
         tabs.clear()
         tabs.addAll(built)
         tabIndex = l.current.coerceIn(tabs.indices)
     }
+
+    /** It's one of those windows. It starts in your folder or, if Android had closed it to free memory, with the tabs it had: [kept], as [layout] writes them. */
+    fun startApart(kept: String?) {
+        if (restored) return
+        restored = true
+        apart = true
+        put(kept?.let { runCatching { Layout.fromJson(JSONObject(it)) }.getOrNull() } ?: Layout(listOf(TabState(0, listOf(Loc.Local(homeDir))))))
+    }
+
+    /** Opens another window. Set by [io.github.julssvanderhaack.luna.MainActivity]. */
+    var newWindow: (() -> Unit)? by mutableStateOf(null)
 
     private fun workspaceJob(work: () -> Unit) = viewModelScope.launch {
         try {
@@ -354,8 +374,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _recents = MutableStateFlow<List<FileEntry>?>(null)
     val recents: StateFlow<List<FileEntry>?> = _recents
 
-    private val _clip = MutableStateFlow<Clip?>(null)
-    val clip: StateFlow<Clip?> = _clip
+    val clip: StateFlow<Clip?> = luna.clip
 
     private val _messages = MutableSharedFlow<Message>(extraBufferCapacity = 8)
     val messages: SharedFlow<Message> = _messages
@@ -460,6 +479,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        operations.leave(this)
         luna.visits.save()
     }
 
@@ -518,7 +538,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // what's on a pendrive that isn't plugged in stays in the list, out of sight
             is Loc.Labelled -> labels.value.let { l -> if (loc.tag == null) l.starred else l.with(loc.tag) }
                 .mapNotNull { LocalVfs.stat(it) }.let { sortEntries(it, s.sort) }
-            Loc.Computer -> volumes.value.map { FileEntry(it.label, it.path, true, 0, 0) }
+            Loc.Computer -> volumes.value.map { it.entry }
             Loc.Bin -> {
                 val items = volumes.value.flatMap { runCatching { Trash.list(it.path) }.getOrDefault(emptyList()) }
                 viewModelScope.launch { bin = items.associateBy { it.entry.path } }
@@ -672,7 +692,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         store.setRestoreTabs(on)
         remember()
     }
-    fun setBadges(on: Boolean) = viewModelScope.launch { store.setBadges(on) }
+    fun setIcons(i: IconStyle) = viewModelScope.launch {
+        store.setDesk(settings.value.desk.copy(cards = i == IconStyle.CARDS))
+        if (i != IconStyle.CARDS) store.setBadges(i == IconStyle.CID)
+    }
     fun setDesk(change: (DeskSettings) -> DeskSettings) = viewModelScope.launch { store.setDesk(change(settings.value.desk)) }
     fun setServerConfig(c: ServerConfig) = viewModelScope.launch { store.setServer(c) }
     suspend fun serverConfig() = store.serverConfig()
@@ -797,7 +820,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * you leave Luna. What fails is told in a dialog; cancelling keeps, and lets you undo, what
      * had been done.
      */
-    private fun run(block: suspend (FileOps) -> Done?) = operations.start { op ->
+    private fun run(block: suspend (FileOps) -> Done?) = operations.start(this) { op ->
         val ops = FileOps({ op.progress.value = it }, { operations.ask(op, it) })
         val where = if (desk) pane else null
         var done: Done? = null
@@ -855,28 +878,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (vfsId == LocalVfs.id) scan(paths)
     }
 
-    /** When what's in [clip] was copied: what another app copies after that goes before it. */
-    private var clipAt = 0L
-
     fun copy(loc: Loc, entries: List<FileEntry>, cut: Boolean) {
-        _clip.value = Clip(vfsIdOf(loc), entries, cut)
-        clipAt = System.currentTimeMillis()
+        luna.clip.value = Clip(vfsIdOf(loc), entries, cut)
+        luna.clipAt = System.currentTimeMillis()
         // next to the windows of other apps, to be pasted in them too; on the phone there's «Compartir»
         if (desk && !cut && loc !is Loc.Remote && entries.none { it.isDir }) Clipboard.put(getApplication(), entries.map { File(it.path) })
         clearSelection()
     }
 
     fun clearClip() {
-        _clip.value = null
+        luna.clip.value = null
     }
 
     /** Another app has copied files, and later than Luna. */
-    fun copiedOutside() = Clipboard.hasFiles(getApplication(), clipAt)
+    fun copiedOutside() = Clipboard.hasFiles(getApplication(), luna.clipAt)
 
     fun paste(dest: Loc) {
         if (copiedOutside()) Clipboard.files(getApplication())?.let { return saveShared(it, dest) }
-        val c = _clip.value ?: return
-        if (c.cut) _clip.value = null
+        val c = luna.clip.value ?: return
+        if (c.cut) clearClip()
         transfer(c.vfsId, c.entries, vfsIdOf(dest), dest.path, c.cut)
     }
 

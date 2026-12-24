@@ -1,11 +1,15 @@
 package io.github.julssvanderhaack.luna
 
+import android.app.ActivityOptions
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Display
 import android.view.KeyEvent
+import android.view.WindowInsets
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -23,13 +27,21 @@ import io.github.julssvanderhaack.luna.ui.MainViewModel
 import io.github.julssvanderhaack.luna.ui.Outside
 import io.github.julssvanderhaack.luna.ui.Route
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
+
+    /** Its tabs are the ones that come back when Luna is opened again, and what other apps send comes to it. */
+    protected open val first = true
+
+    /** When it came on screen, or went from the phone's to a desktop. */
+    private var shownAt = 0L
+    private var there = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // the tabs of the last time go on screen from the first frame
-        vm.restore(same = savedInstanceState != null)
+        if (first) vm.restore(same = savedInstanceState != null) else vm.startApart(savedInstanceState?.getString(TABS))
+        vm.newWindow = ::openWindow
         // and with the look they'll have, so the phone's isn't seen for an instant in DeX
         vm.useDesk(wantsDesk(vm.settings.value.desk.mode, resources.configuration))
         // turning the phone, or coming back from the list of recent apps, isn't being asked again
@@ -54,18 +66,61 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        vm.luna.visible = true
+        shownAt = SystemClock.elapsedRealtime()
+        there = onDesktop(resources.configuration)
+        vm.luna.windowShown()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (onDesktop(newConfig) == there) return
+        there = !there
+        shownAt = SystemClock.elapsedRealtime()
     }
 
     override fun onStop() {
-        vm.luna.visible = false
+        vm.luna.windowHidden()
         vm.rememberNow()
         super.onStop()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!first) outState.putString(TABS, vm.layout().toJson().toString())
+    }
+
+    override fun onDestroy() {
+        vm.newWindow = null
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handle(intent)
+        if (asksForAnother(intent)) openWindow() else handle(intent)
+    }
+
+    /**
+     * On a desktop, Luna's icon opens one more window, as in desktop Luna. If this one was minimized
+     * or on the phone's screen (it has just come), it was to have it there; and on the phone there's only one.
+     */
+    private fun asksForAnother(i: Intent): Boolean {
+        if (i.action != Intent.ACTION_MAIN || !onDesktop(resources.configuration)) return false
+        return i.flags and Intent.FLAG_ACTIVITY_MULTIPLE_TASK != 0 || i.hasCategory(Intent.CATEGORY_LAUNCHER) && SystemClock.elapsedRealtime() - shownAt > 700
+    }
+
+    /** One more window, a little below and to the right of this one so that both are seen. */
+    private fun openWindow() {
+        val i = Intent(this, WindowActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+        val here = windowManager.currentWindowMetrics.bounds
+        val whole = windowManager.maximumWindowMetrics
+        val bars = whole.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
+        val screen = whole.bounds.run { Rect(left + bars.left, top + bars.top, right - bars.right, bottom - bars.bottom) }
+        val step = (32 * resources.displayMetrics.density).toInt()
+        val at = Rect(here).apply { offset(step, step) }
+        if (!screen.contains(at)) at.offsetTo(screen.left + step, screen.top + step)
+        // from one that takes the whole screen, Android says where
+        val options = if (screen.contains(at)) ActivityOptions.makeBasic().setLaunchBounds(at).toBundle() else null
+        runCatching { startActivity(i, options) }.onFailure { vm.say(tr("Android no ha dejado abrir otra ventana.")) }
     }
 
     /** What Luna is being opened for: one of its notifications, a file or a folder of another app, or something to keep. */
@@ -109,5 +164,11 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_SERVER = "server"
         const val EXTRA_OPERATIONS = "operations"
+        private const val TABS = "tabs"
     }
+}
+
+/** «Ventana nueva», on a desktop: the same, but nothing is left of it when it's closed. */
+class WindowActivity : MainActivity() {
+    override val first = false
 }

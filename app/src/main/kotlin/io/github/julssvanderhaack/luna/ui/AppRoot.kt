@@ -49,6 +49,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.julssvanderhaack.luna.settings.IconStyle
 import io.github.julssvanderhaack.luna.tr
 import io.github.julssvanderhaack.luna.ui.desk.DeskRoot
 import kotlinx.coroutines.delay
@@ -67,9 +68,6 @@ fun AppRoot(vm: MainViewModel) {
         granted = Environment.isExternalStorageManager()
         vm.reloadVolumes()
     }
-    // servers announced on the Wi-Fi, looked for only while Luna is on screen
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.luna.discovery.start() }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.luna.discovery.stop() }
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
         vm.messages.collect { m ->
@@ -83,7 +81,8 @@ fun AppRoot(vm: MainViewModel) {
     }
     AskToNotify(vm)
     val settings by vm.settings.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalBadges provides settings.badges) {
+    // desktop Luna only has two
+    CompositionLocalProvider(LocalIcons provides if (vm.desk && !settings.desk.cards) IconStyle.CID else settings.icons) {
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
             when {
                 !granted -> PermissionScreen()
@@ -173,10 +172,12 @@ fun RouteScreen(vm: MainViewModel, route: Route) {
 @Composable
 fun Interruptions(vm: MainViewModel) {
     val questions by vm.operations.questions.collectAsStateWithLifecycle()
+    // in the window that's doing it, or in any if that one has been closed
+    val question = questions.firstOrNull { it.operation.window.let { w -> w == null || w === vm } }
     val problems = vm.problems
     val shared = vm.shared
     when {
-        questions.isNotEmpty() -> ConflictDialog(questions[0])
+        question != null -> ConflictDialog(question)
         problems != null -> ProblemsDialog(problems) { vm.problems = null }
         shared != null -> FolderPickerDialog(
             vm, if (shared.names.size == 1) tr("Guardar «%1» en…", shared.names[0]) else tr("Guardar %1 archivos en…", shared.names.size), tr("Guardar aquí"),

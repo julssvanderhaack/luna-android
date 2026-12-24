@@ -354,7 +354,7 @@ fun BrowserScreen(vm: MainViewModel, loc: Loc) {
                             val onLong = { e: FileEntry -> if (selecting) toggle(e) else actions.sheet = listOf(e) }
                             val menu = { e: FileEntry -> actions.sheet = listOf(e) }
                             val local = loc !is Loc.Remote
-                            val showing = Showing(selection, labels, if (settings.folderSizes && local) sizes else emptyMap(), local, flat, vm.shown, onClick, onLong, menu) { vm.shown = null }
+                            val showing = Showing(selection, labels, if (settings.folderSizes && local) sizes else emptyMap(), local, flat, settings.showHidden, vm.shown, onClick, onLong, menu) { vm.shown = null }
                             // what's found is seen from the top, and the folder is where it was when the search is over
                             scrolls.SaveableStateProvider(if (searching && (query.isNotBlank() || filter.narrows)) "$query $filter" else "") {
                                 when (view) {

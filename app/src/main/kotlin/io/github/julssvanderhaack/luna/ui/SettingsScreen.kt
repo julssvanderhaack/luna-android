@@ -1,6 +1,7 @@
 package io.github.julssvanderhaack.luna.ui
 
-import io.github.julssvanderhaack.luna.tr
+import android.content.Context
+import android.content.Intent
 import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoDelete
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DesktopWindows
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lan
@@ -21,17 +23,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import android.content.Context
-import android.content.Intent
 import io.github.julssvanderhaack.luna.I18n
 import io.github.julssvanderhaack.luna.settings.DeskMode
+import io.github.julssvanderhaack.luna.settings.IconStyle
 import io.github.julssvanderhaack.luna.theme.ThemeRepository
+import io.github.julssvanderhaack.luna.tr
 
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
@@ -41,9 +43,11 @@ fun SettingsScreen(vm: MainViewModel) {
     var askLanguage by remember { mutableStateOf(false) }
     var askTrash by remember { mutableStateOf(false) }
     var askDesk by remember { mutableStateOf(false) }
+    var askIcons by remember { mutableStateOf(false) }
     if (askLanguage) LanguageDialog(context) { askLanguage = false }
     if (askTrash) TrashDialog(s.trashDays, { askTrash = false }) { vm.setTrashDays(it) }
     if (askDesk) DeskDialog(s.desk.mode, { askDesk = false }) { m -> vm.setDesk { it.copy(mode = m) } }
+    if (askIcons) IconsDialog(s.icons, { askIcons = false }) { vm.setIcons(it) }
     BackScaffold(tr("Ajustes"), vm::back) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState())) {
             SectionTitle(tr("Apariencia"))
@@ -56,7 +60,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
             val chosen = remember { I18n.chosen(context) }
             NavRow(Icons.Rounded.Language, tr("Idioma"), tr(I18n.LANGUAGES.first { it.first == chosen }.second)) { askLanguage = true }
-            SwitchRow(tr("Iconos como los de la versión de escritorio"), tr("Cada lenguaje con sus letras y su color; si no, un dibujo por tipo"), s.badges) { vm.setBadges(it) }
+            NavRow(Icons.Rounded.GridView, tr("Iconos de los archivos"), s.icons.label) { askIcons = true }
             NavRow(Icons.Rounded.DesktopWindows, tr("Aspecto de escritorio"), s.desk.mode.label) { askDesk = true }
             SectionTitle(tr("Archivos"))
             SwitchRow(tr("Mostrar archivos ocultos"), tr("Los que empiezan por un punto"), s.showHidden) { vm.setShowHidden(it) }
@@ -121,6 +125,30 @@ private fun DeskDialog(mode: DeskMode, onDismiss: () -> Unit, onPick: (DeskMode)
                         onDismiss()
                     }
                 }
+            }
+        },
+        confirmButton = { CancelButton(onDismiss) },
+    )
+}
+
+/** The two of desktop Luna, and the drawings that the phone had first. */
+@Composable
+private fun IconsDialog(style: IconStyle, onDismiss: () -> Unit, onPick: (IconStyle) -> Unit) {
+    LunaDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Iconos de los archivos")) },
+        text = {
+            Column {
+                IconStyle.entries.forEach { i ->
+                    RadioLine(i.label, i == style) {
+                        onPick(i)
+                        onDismiss()
+                    }
+                }
+                Text(
+                    tr("Con «Tarjetas», la cuadrícula enseña las fotos enteras, las primeras líneas de los textos y lo que ocupa cada cosa. Vale también para el aspecto de escritorio."), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
+                )
             }
         },
         confirmButton = { CancelButton(onDismiss) },

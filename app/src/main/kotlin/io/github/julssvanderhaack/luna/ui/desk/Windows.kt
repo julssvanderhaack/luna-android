@@ -342,6 +342,7 @@ private fun Desk.commands(): List<Command> = buildList {
     }
     if (vm.canReopen) add(tr("Recuperar la última pestaña cerrada"), "Ctrl+Mayús+T", Line.RECENT) { vm.reopenTab() }
     if (vm.tabs.withIndex().any { (i, t) -> i != vm.tabIndex && !t.pinned }) add(tr("Cerrar las demás pestañas"), icon = Line.CLOSE) { vm.closeOthers(vm.tabIndex) }
+    vm.newWindow?.let { add(tr("Ventana nueva"), "Ctrl+N", Line.DESKTOP, it) }
     add(tr("Guardar espacio de trabajo…"), icon = Line.BOOKMARK) { ask = Ask.Workspace }
     vm.workspaces.forEach { w -> add(tr("Abrir el espacio de trabajo «%1»", w.name), icon = Line.SPLIT) { vm.openWorkspace(w) } }
     vm.workspaces.forEach { w -> add(tr("Eliminar el espacio de trabajo «%1»", w.name), icon = Line.TRASH) { vm.deleteWorkspace(w.name) } }

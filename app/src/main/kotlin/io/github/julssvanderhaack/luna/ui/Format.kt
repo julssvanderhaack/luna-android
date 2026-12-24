@@ -40,6 +40,7 @@ private class DateTools {
     val time = SimpleDateFormat("HH:mm", ES)
     val day = SimpleDateFormat(if (english) "MMM d" else "d MMM", ES)
     val full = SimpleDateFormat(if (english) "MMM d, yyyy" else "d MMM yyyy", ES)
+    val short = SimpleDateFormat("dd/MM/yy", ES)
     val c: Calendar = Calendar.getInstance()
     val n: Calendar = Calendar.getInstance()
 }
@@ -78,6 +79,9 @@ fun formatWhen(millis: Long, now: Long = System.currentTimeMillis()): String {
         else -> "${t.day.format(date).trimEnd('.')}, $time"
     }
 }
+
+/** For the cards of desktop mode, where there's little room: «24/12/26». */
+fun formatShort(millis: Long): String = dateTools.get()!!.short.format(Date(millis))
 
 fun formatFullDate(millis: Long): String =
     if (millis <= 0) "—" else SimpleDateFormat(if (english) "EEEE, MMMM d, yyyy, HH:mm" else "EEEE, d 'de' MMMM 'de' yyyy, HH:mm", ES).format(Date(millis))

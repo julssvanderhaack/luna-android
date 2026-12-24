@@ -12,6 +12,25 @@ escritorio. En **Samsung DeX** se ve y se maneja como Luna de escritorio.
 
 ![](docs/capturas/dex.png)
 
+## Novedades de la v0.7
+
+Lo último de Luna de escritorio (hasta la 0.9.3.3):
+
+![](docs/capturas/tarjetas.png)
+
+- **Tarjetas**, la otra forma de ver los iconos: las fotos enteras, las primeras líneas de los
+  textos y lo demás con el dibujo de su tipo y su extensión; debajo del nombre, lo que ocupa y de
+  cuándo es. Al hacer los iconos más pequeños también se juntan. Se eligen en *Ajustes → Iconos de
+  los archivos* (en DeX, *Ajustes → Apariencia → Ventana*); en el móvil se ven en la cuadrícula y
+  en los recientes de Inicio.
+- **Varias ventanas en DeX**: con Luna a la vista, su icono abre otra (si está minimizada, la
+  recupera); también Ctrl+N y *Luna → Ventana nueva*. Se copia, se corta y se arrastra de una a
+  otra. Las pestañas que vuelven al abrir Luna son las de la primera ventana.
+- **Propiedades de una unidad**, con clic derecho en la barra lateral: lo ocupado, lo libre y la
+  capacidad.
+- El menú de un APK dice **Instalar**, que es lo que hace.
+- Los nombres largos se parten por el punto, y no a mitad de la extensión.
+
 ## Novedades de la v0.6
 
 ### Luna en DeX, como en el ordenador

@@ -104,6 +104,7 @@ Almacenamiento	Storage
 Almacenamiento interno	Internal storage
 Altitud	Altitude
 Amarillo	Yellow
+Android no ha dejado abrir otra ventana.	Android didn't let another window open.
 Android no sabe reproducir este archivo	Android can't play this file
 Android pide permiso para ver los dispositivos de tu Wi-Fi	Android asks for permission to see the devices on your Wi-Fi
 Android solo deja expulsar desde sus ajustes de almacenamiento	Android only lets you eject from its storage settings
@@ -172,7 +173,6 @@ Buscar en la carpeta actual	Search in the current folder
 Buscar servidores en tu red	Find servers on your network
 Buscar un atajo	Search shortcuts
 Buscar y reemplazar	Find and replace
-Cada lenguaje con sus letras y su color; si no, un dibujo por tipo	Each language with its letters and its color; if not, one drawing per type
 Cada Palabra	Every Word
 Caducidad de la papelera	How long the trash keeps things
 Calculando…	Calculating…
@@ -185,6 +185,7 @@ Cancelando…	Cancelling…
 Cancelar	Cancel
 Cancelar todo	Cancel all
 canción.flac	song.flac
+Capacidad	Capacity
 Cargando…	Loading…
 Carpeta	Folder
 carpeta	folder
@@ -259,6 +260,7 @@ Comprimir y cifrar	Compress and encrypt
 Comprimir y cifrar…	Compress and encrypt…
 Comprimir…	Compress…
 Con una contraseña	With a password
+Con «Tarjetas», la cuadrícula enseña las fotos enteras, las primeras líneas de los textos y lo que ocupa cada cosa. Vale también para el aspecto de escritorio.	With “Cards”, the grid shows whole pictures, the first lines of texts and how big everything is. It also applies to the desktop look.
 Conecta un pendrive o un disco USB (con un adaptador OTG) y aparecerá aquí.	Plug in a USB stick or drive (with an OTG adapter) and it will show up here.
 conectando…	connecting…
 Conectar	Connect
@@ -544,7 +546,6 @@ hoy, %1	today, %1
 Hubo problemas	There were problems
 Huella del móvil (la verás al conectar la primera vez):	Phone's fingerprint (you'll see it the first time you connect):
 Iconos	Icons
-Iconos como los de la versión de escritorio	Icons like the desktop version's
 Iconos de los archivos	File icons
 Iconos más grandes	Larger icons
 Iconos más grandes y más pequeños	Larger and smaller icons
@@ -565,6 +566,7 @@ Iniciar	Start
 Inicio	Home
 Instalador de Android	Android installer
 Instaladores APK	APK installers
+Instalar	Install
 Interno · %1 libres	Internal · %1 free
 Intro abrir  ·  Espacio o Esc cerrar	Enter open  ·  Space or Esc close
 Invertir la selección	Invert the selection
@@ -594,6 +596,7 @@ Leer	Read
 Letra	Lyricist
 Leyendo los metadatos…	Reading the metadata…
 Leyendo…	Reading…
+Libre	Free
 Libro	Book
 Libros	Books
 Lista	List
@@ -607,7 +610,7 @@ Lo que eliminas del móvil o de un USB viene aquí, en la carpeta .Trash-luna de
 Lo que lleve más de %1 días	Whatever has been there more than %1 days
 Lo que lleve más tiempo en ella se elimina para siempre.	Whatever has been in it longer is deleted forever.
 Lo que ocupa cada una con todo lo que lleva dentro	What each one takes up with everything inside it
-Los de la versión de escritorio	The desktop version's
+Los de Cid	Cid's
 Los de Omarchy y los de Luna, y los que te hagas tú.	Omarchy's and Luna's, and the ones you make.
 Los que empiezan por un punto	The ones that start with a dot
 Los RAR no se pueden abrir: su formato es cerrado	RAR archives can't be opened: the format is closed
@@ -756,6 +759,7 @@ Objetivo	Lens
 Octal	Octal
 Ocultar	Hide
 ocupa más de 4 GB y esta unidad (FAT32) no los admite	it takes up more than 4 GB and this drive (FAT32) doesn't allow it
+Ocupado	Used
 Omarchy	Omarchy
 Omitir	Skip
 Opciones de %1	Options for %1
@@ -963,6 +967,7 @@ Tamaño mínimo	Minimum size
 También a todo lo que hay dentro	Also to everything inside
 tar.xz (más pequeño, más lento)	tar.xz (smaller, slower)
 Tarjeta SD	SD card
+Tarjetas	Cards
 Tema	Theme
 Tema y colores	Theme and colors
 Tema «%1» importado	Theme “%1” imported
@@ -995,7 +1000,7 @@ Tuyo	Yours
 Título	Title
 Ubicación	Location
 Ubicación original	Original location
-Un dibujo por tipo	One drawing per type
+Un dibujo por tipo	A drawing for each kind
 Una copia con el lado largo como mucho de:	A copy with the long side at most:
 Una de las claves ya no puede cifrar	One of the keys can no longer encrypt
 Unidad USB	USB drive
@@ -1015,6 +1020,7 @@ Ve a otra carpeta y pulsa Pegar	Go to another folder and tap Paste
 Ve a otra carpeta y pulsa Pegar para moverlo	Go to another folder and tap Paste to move it
 Velocidad	Speed
 Ventana	Window
+Ventana nueva	New window
 Ver	Show
 Ver en el mapa	View on the map
 Ver las operaciones	See the operations

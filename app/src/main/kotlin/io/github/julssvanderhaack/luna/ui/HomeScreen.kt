@@ -1,6 +1,5 @@
 package io.github.julssvanderhaack.luna.ui
 
-import io.github.julssvanderhaack.luna.tr
 import android.content.Intent
 import android.os.Environment
 import android.provider.Settings
@@ -34,17 +33,17 @@ import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.TravelExplore
-import androidx.compose.material.icons.rounded.WifiFind
 import androidx.compose.material.icons.rounded.Eject
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lan
 import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SdCard
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.WifiFind
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,8 +87,10 @@ import io.github.julssvanderhaack.luna.fs.Volume
 import io.github.julssvanderhaack.luna.fs.VolumeType
 import io.github.julssvanderhaack.luna.remote.Server
 import io.github.julssvanderhaack.luna.server.SftpServerService
+import io.github.julssvanderhaack.luna.settings.IconStyle
 import io.github.julssvanderhaack.luna.theme.LocalPalette
 import io.github.julssvanderhaack.luna.theme.compose
+import io.github.julssvanderhaack.luna.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -214,6 +215,8 @@ fun HomeScreen(vm: MainViewModel) {
 @Composable
 private fun RecentStrip(recents: List<FileEntry>?, onOpen: (FileEntry) -> Unit, onMenu: (FileEntry) -> Unit) {
     val haptic = LocalHapticFeedback.current
+    val cards = LocalIcons.current == IconStyle.CARDS
+    val look = phoneLook()
     when {
         recents == null -> Spacer(Modifier.height(140.dp))
         recents.isEmpty() -> Text(
@@ -226,8 +229,9 @@ private fun RecentStrip(recents: List<FileEntry>?, onOpen: (FileEntry) -> Unit, 
                 Column(
                     Modifier.width(104.dp).clip(RoundedCornerShape(12.dp))
                         .combinedClickable(onClick = { onOpen(e) }, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onMenu(e) }),
+                    horizontalAlignment = if (cards) Alignment.CenterHorizontally else Alignment.Start,
                 ) {
-                    FileIcon(e, 104.dp, local = true, corner = 12.dp)
+                    if (cards) CardIcon(e, 104.dp, local = true, look) else FileIcon(e, 104.dp, local = true, corner = 12.dp)
                     Text(e.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                     Text(formatDate(e.modified), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

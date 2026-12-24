@@ -178,7 +178,7 @@ fun FileActionsHost(
                         SheetItem(Icons.Rounded.FolderOpen, tr("Abrir")) { go { vm.browse(loc.at(single.path)) } }
                         SheetItem(Icons.Rounded.Tab, tr("Abrir en una pestaña nueva")) { go { vm.newTab(Route.Browse(loc.at(single.path))) } }
                     } else {
-                        SheetItem(Icons.AutoMirrored.Rounded.OpenInNew, tr("Abrir")) { go { openEntry(vm, context, loc, single, siblings.ifEmpty { listOf(single) }, actions) } }
+                        SheetItem(Icons.AutoMirrored.Rounded.OpenInNew, if (single.ext == "apk") tr("Instalar") else tr("Abrir")) { go { openEntry(vm, context, loc, single, siblings.ifEmpty { listOf(single) }, actions) } }
                         if (Previews.canShow(single)) SheetItem(Icons.Rounded.Visibility, tr("Vista previa")) {
                             go { openPreview(vm, loc, single, siblings.ifEmpty { listOf(single) }) }
                         }

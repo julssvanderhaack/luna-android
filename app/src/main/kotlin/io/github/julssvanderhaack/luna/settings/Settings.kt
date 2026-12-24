@@ -63,6 +63,8 @@ data class DeskSettings(
     val sidebarWidth: Int = 230,
     /** One click opens instead of selecting. */
     val singleClick: Boolean = false,
+    /** «Tarjetas»: the icon view in cards, and line icons in the lists. */
+    val cards: Boolean = false,
 ) {
     val icon get() = ICON_SIZES[iconZoom.coerceIn(ICON_SIZES.indices)]
     val listIcon get() = LIST_SIZES[listZoom.coerceIn(LIST_SIZES.indices)]
@@ -71,6 +73,13 @@ data class DeskSettings(
         val ICON_SIZES = listOf(32, 48, 64, 96, 128, 192)
         val LIST_SIZES = listOf(16, 22, 32, 48)
     }
+}
+
+/** How files are drawn when they have no thumbnail; «Tarjetas» is also how they're laid out in a grid. */
+enum class IconStyle(val label: String) {
+    CID(tr("Los de Cid")),
+    CARDS(tr("Tarjetas")),
+    KIND(tr("Un dibujo por tipo")),
 }
 
 data class AppSettings(
@@ -94,13 +103,15 @@ data class AppSettings(
     val folderSizes: Boolean = false,
     /** The tabs that were open come back when Luna starts. */
     val restoreTabs: Boolean = true,
-    /** Desktop Luna's icons for files: a badge with the language's letters, in its usual colour. */
+    /** The phone's icons for files, without «Tarjetas»: Cid's, a badge with the language's letters in its usual colour; or a drawing of the kind. */
     val badges: Boolean = true,
     val desk: DeskSettings = DeskSettings(),
     /** Folder paths ("sftp:<id>:<path>" for remote ones), in the order they were added. */
     val favorites: List<String> = emptyList(),
     val server: ServerConfig = ServerConfig(),
 ) {
+    val icons get() = if (desk.cards) IconStyle.CARDS else if (badges) IconStyle.CID else IconStyle.KIND
+
     companion object {
         const val DEFAULT_THEME = "cobalt2"
     }
@@ -133,6 +144,7 @@ class Settings(private val context: Context) {
         val deskSidebar = booleanPreferencesKey("desk_sidebar")
         val deskSidebarWidth = intPreferencesKey("desk_sidebar_width")
         val deskSingleClick = booleanPreferencesKey("desk_single_click")
+        val deskCards = booleanPreferencesKey("desk_cards")
         val favorites = stringPreferencesKey("favorites")
         val port = intPreferencesKey("server_port")
         val user = stringPreferencesKey("server_user")
@@ -177,6 +189,7 @@ class Settings(private val context: Context) {
                 sidebar = p[K.deskSidebar] ?: desk.sidebar,
                 sidebarWidth = p[K.deskSidebarWidth] ?: desk.sidebarWidth,
                 singleClick = p[K.deskSingleClick] ?: desk.singleClick,
+                cards = p[K.deskCards] ?: desk.cards,
             ),
             favorites = p[K.favorites]?.lines()?.filter { it.isNotBlank() } ?: emptyList(),
             server = ServerConfig(
@@ -221,6 +234,7 @@ class Settings(private val context: Context) {
         it[K.deskSidebar] = d.sidebar
         it[K.deskSidebarWidth] = d.sidebarWidth
         it[K.deskSingleClick] = d.singleClick
+        it[K.deskCards] = d.cards
     }
     suspend fun setFavorites(list: List<String>) = set { it[K.favorites] = list.joinToString("\n") }
 

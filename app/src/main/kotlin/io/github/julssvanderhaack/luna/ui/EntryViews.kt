@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -61,8 +62,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,14 +78,18 @@ import io.github.julssvanderhaack.luna.fs.Mime
 import io.github.julssvanderhaack.luna.fs.fold
 import io.github.julssvanderhaack.luna.fs.grouped
 import io.github.julssvanderhaack.luna.settings.AppSettings
+import io.github.julssvanderhaack.luna.settings.IconStyle
 import io.github.julssvanderhaack.luna.settings.ViewMode
 import io.github.julssvanderhaack.luna.theme.LocalPalette
 import io.github.julssvanderhaack.luna.theme.compose
 import io.github.julssvanderhaack.luna.tr
+import io.github.julssvanderhaack.luna.ui.desk.breakable
+import io.github.julssvanderhaack.luna.ui.desk.cardDetail
+import io.github.julssvanderhaack.luna.ui.desk.rememberCount
 import io.github.julssvanderhaack.luna.ui.desk.tag
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** What every view of a folder needs to know, and what it does with a tap. */
 class Showing(
@@ -93,6 +100,8 @@ class Showing(
     val local: Boolean,
     /** Files from different folders: say which one each is in. */
     val flat: Boolean,
+    /** Hidden files count too. */
+    val hidden: Boolean,
     /** To bring into view; [onRevealed] when it's done. */
     val reveal: String?,
     val onClick: (FileEntry) -> Unit,
@@ -126,9 +135,9 @@ private fun Heading(h: Row.Head) {
 
 /** Its star and its colour, if it has them. */
 @Composable
-private fun Marks(labels: Labels, path: String) {
+private fun Marks(labels: Labels, path: String, colour: Boolean = true) {
     val p = LocalPalette.current
-    labels.tagOf(path)?.let { Box(Modifier.padding(start = 6.dp).size(9.dp).clip(CircleShape).background(p.tag(it))) }
+    if (colour) labels.tagOf(path)?.let { Box(Modifier.padding(start = 6.dp).size(9.dp).clip(CircleShape).background(p.tag(it))) }
     if (labels.isStarred(path)) Icon(Icons.Rounded.Star, tr("Destacado"), tint = p.yellow.compose(), modifier = Modifier.padding(start = 6.dp).size(15.dp))
 }
 
@@ -295,12 +304,21 @@ fun EntryGrid(entries: List<FileEntry>, by: GroupBy, s: Showing, showNames: Bool
             s.onRevealed()
         }
     }
-    Box {
+    val cell = if (showNames) 104.dp else 96.dp
+    val gap = if (showNames) 8.dp else 3.dp
+    BoxWithConstraints {
+        // what each one has for its drawing and its name
+        val w: Dp = (maxWidth - 16.dp + gap).let { it / (it / (cell + gap)).toInt().coerceAtLeast(1) - gap } - 8.dp
+        val cards = showNames && LocalIcons.current == IconStyle.CARDS
+        val letters = MaterialTheme.typography.bodySmall
+        val measurer = rememberTextMeasurer(cacheSize = 16)
+        val room = with(LocalDensity.current) { w.toPx() }
+        val look = phoneLook()
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(if (showNames) 104.dp else 96.dp), state = state,
+            columns = GridCells.Adaptive(cell), state = state,
             contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 96.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (showNames) 8.dp else 3.dp),
-            verticalArrangement = Arrangement.spacedBy(if (showNames) 8.dp else 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(gap),
             modifier = Modifier.fillMaxSize(),
         ) {
             items(rows, key = { it.key }, contentType = { it is Row.Head }, span = { if (it is Row.Head) GridItemSpan(maxLineSpan) else GridItemSpan(1) }) { r ->
@@ -309,7 +327,8 @@ fun EntryGrid(entries: List<FileEntry>, by: GroupBy, s: Showing, showNames: Bool
                 val sel = e.path in s.selection
                 Column(
                     Modifier.clip(RoundedCornerShape(12.dp))
-                        .background(if (sel) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                        // of a card, it's the drawing that says it
+                        .background(if (sel && !cards) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
                         .combinedClickable(
                             onClick = { s.onClick(e) },
                             onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); s.onLongClick(e) },
@@ -317,7 +336,10 @@ fun EntryGrid(entries: List<FileEntry>, by: GroupBy, s: Showing, showNames: Bool
                         .padding(if (showNames) 4.dp else 0.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box {
+                    if (cards) Box {
+                        CardIcon(e, w, s.local, look, sel, s.labels.tagOf(e.path))
+                        Row(Modifier.align(Alignment.BottomEnd).padding(4.dp)) { Marks(s.labels, e.path, colour = false) }
+                    } else Box {
                         // decoded at about the cell's width (3–4 columns on a phone), not more
                         FileIcon(e, if (showNames) 128.dp else 112.dp, s.local, square = true, corner = if (showNames) 10.dp else 4.dp)
                         if (e.kind == Kind.VIDEO) Icon(
@@ -328,8 +350,13 @@ fun EntryGrid(entries: List<FileEntry>, by: GroupBy, s: Showing, showNames: Bool
                         Row(Modifier.align(Alignment.BottomEnd).padding(4.dp), verticalAlignment = Alignment.CenterVertically) { Marks(s.labels, e.path) }
                     }
                     if (showNames) Text(
-                        e.name, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        remember(e.name, letters, room) { breakable(e.name) { it.length <= 8 || measurer.measure(it, letters, softWrap = false, maxLines = 1).size.width <= room } },
+                        style = letters, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
+                    )
+                    if (cards) Text(
+                        s.sizes[e.path]?.let(::formatSize) ?: cardDetail(e, rememberCount(e, s.local, s.hidden), short = true),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     )
                 }
             }

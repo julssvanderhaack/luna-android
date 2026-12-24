@@ -19,6 +19,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 
@@ -63,20 +64,29 @@ fun NameLine(name: String, style: TextStyle, modifier: Modifier = Modifier) {
     )
 }
 
-/** A name under its icon: centred, in up to three lines, with the last one cut in the middle. */
+/** The name with places to go on to another line in the words that don't [fits] in one: better between «canción.» and «mp3» than in the middle of a syllable. */
+internal fun breakable(name: String, fits: (String) -> Boolean) = WORD.replace(name) { m -> if (fits(m.value)) m.value else m.value.replace(AFTER_SIGN, "$0\u200B") }
+
+// a space and a hyphen are already places to do it
+private val WORD = Regex("""[^\s-]+-?""")
+private val AFTER_SIGN = Regex("""(?<=.)[._,;)\]\}+=@](?=[\p{L}\p{N}])""")
+
+/** A name under its icon: centred, in up to three lines, with the last one cut in the middle; [end]: in its end, as in the cards. */
 @Composable
-fun NameBelow(name: String, style: TextStyle, width: Dp, lines: Int = 3) {
+fun NameBelow(name: String, style: TextStyle, width: Dp, lines: Int = 3, end: Boolean = false) {
     val measurer = rememberTextMeasurer(cacheSize = 8)
     val density = LocalDensity.current
     val plain = style.copy(color = Color.Unspecified, textAlign = TextAlign.Center)
-    val shown = remember(name, plain, width) {
+    val shown = remember(name, plain, width, lines, end) {
         val px = with(density) { width.roundToPx() }
-        fun lay(s: String) = measurer.measure(s, plain, maxLines = lines, constraints = Constraints(maxWidth = px))
-        val first = lay(name)
-        if (!first.hasVisualOverflow) first else {
+        fun lay(s: String) = measurer.measure(s, plain, if (end) TextOverflow.Ellipsis else TextOverflow.Clip, maxLines = lines, constraints = Constraints(maxWidth = px))
+        val plainly = lay(name)
+        val whole = if (plainly.lineCount == 1 && !plainly.hasVisualOverflow) name else breakable(name) { measurer.width(it, plain) <= px }
+        val first = if (whole == name) plainly else lay(whole)
+        if (end || !first.hasVisualOverflow) first else {
             val from = first.getLineStart(lines - 1)
-            val head = (0 until lines - 1).joinToString("") { name.substring(first.getLineStart(it), first.getLineEnd(it)).trimEnd() + "\n" }
-            lay(head + elideMiddle(name.substring(from).trimStart()) { measurer.width(it, plain) <= px })
+            val head = (0 until lines - 1).joinToString("") { whole.substring(first.getLineStart(it), first.getLineEnd(it)).trimEnd() + "\n" }
+            lay(head + elideMiddle(whole.substring(from).trimStart()) { measurer.width(it, plain) <= px })
         }
     }
     // only as wide as the longest line, so the background hugs it

@@ -1,7 +1,10 @@
 package io.github.julssvanderhaack.luna
 
 import android.os.SystemClock
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.julssvanderhaack.luna.fs.Answer
 import io.github.julssvanderhaack.luna.fs.Conflict
 import io.github.julssvanderhaack.luna.fs.Progress
@@ -18,8 +21,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Something Luna is doing with files right now. Any number go on at the same time. */
-class Operation(val id: Int) {
+/** Something Luna is doing with files right now. Any number go on at the same time. [window]: the one that started it, while it's open. */
+class Operation(val id: Int, window: Any? = null) {
+    var window by mutableStateOf(window)
+        internal set
     val progress = MutableStateFlow(Progress(""))
     val rates = Rates()
     val started = SystemClock.elapsedRealtime()
@@ -103,8 +108,8 @@ class Operations(private val luna: LunaApp, private val scope: CoroutineScope) {
     private var clock: Job? = null
 
     /** On the main thread. */
-    fun start(block: suspend (Operation) -> Unit): Operation {
-        val op = Operation(next++)
+    fun start(window: Any? = null, block: suspend (Operation) -> Unit): Operation {
+        val op = Operation(next++, window)
         _running.update { it + op }
         op.job = scope.launch {
             try {
@@ -152,6 +157,9 @@ class Operations(private val luna: LunaApp, private val scope: CoroutineScope) {
     }
 
     fun cancelAll() = _running.value.forEach { it.cancel() }
+
+    /** That window has been closed: what it had started goes on, and the others answer for it. */
+    fun leave(window: Any) = _running.value.forEach { if (it.window === window) it.window = null }
 
     fun overall(ops: List<Operation> = _running.value.filter { it.shown }): Overall = overall(ops.map { it.progress.value to it.rates })
 

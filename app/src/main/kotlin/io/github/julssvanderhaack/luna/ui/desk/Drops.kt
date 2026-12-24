@@ -29,8 +29,14 @@ import io.github.julssvanderhaack.luna.ui.path
 import java.io.File
 import kotlin.math.ceil
 
-/** What Luna carries when it's dragged out of its window, to know it if it comes back. */
-private class Carried(val files: List<FileEntry>, val from: Loc, val shadow: View.DragShadowBuilder)
+/** What Luna carries when it's dragged out of its window, to know it if it comes back or goes into another one of Luna's. [view]: where it came out of. */
+private class Carried(val files: List<FileEntry>, val from: Loc, val shadow: View.DragShadowBuilder, val view: View)
+
+/** What's going round between the windows now. Android only tells it to the one it came out of. */
+private var carried: Carried? = null
+
+/** What only Luna's windows take: folders, and what's in servers. */
+private const val OURS = "application/x-luna"
 
 /** What goes by the pointer over the other windows: the same note as [DragGhost], without saying what would happen. */
 private class Shadow(view: View, private val says: String, private val look: Look) : View.DragShadowBuilder(view) {
@@ -79,7 +85,7 @@ fun DropsFromOutside(desk: Desk) {
     val view = LocalView.current
     val l by rememberUpdatedState(look)
     DisposableEffect(view, desk) {
-        desk.drag.leave = { files, from -> carryOut(view, files, from, l) }
+        desk.drag.leave = { files, from -> carryOut(view, files, from, l, others = desk.vm.luna.windows > 1) }
         val root = view.rootView
         root.setOnDragListener { _, e -> desk.onDrag(e, view) }
         onDispose {
@@ -89,17 +95,19 @@ fun DropsFromOutside(desk: Desk) {
     }
 }
 
-private fun carryOut(view: View, files: List<FileEntry>, from: Loc, look: Look): Boolean {
-    // only what's on the phone and its drives can be given to others
-    val list = files.filter { !it.isDir }
-    if (from is Loc.Remote || from == Loc.Bin || list.isEmpty()) return false
+/** [others]: there are more windows of Luna's, which take anything. */
+private fun carryOut(view: View, files: List<FileEntry>, from: Loc, look: Look, others: Boolean): Boolean {
+    // only what's on the phone and its drives can be given to other apps
+    val list = if (from is Loc.Remote) emptyList() else files.filter { !it.isDir }
+    if (from == Loc.Bin || from == Loc.Computer || list.isEmpty() && !others) return false
     return try {
         val uris = list.map { Opener.uri(view.context, File(it.path)) }
-        val says = what(list.map { it.name })
-        val clip = ClipData(ClipDescription(says, list.map { Mime.of(it.name) }.distinct().toTypedArray()), ClipData.Item(uris[0]))
+        val says = what((if (others) files else list).map { it.name })
+        val clip = if (uris.isEmpty()) ClipData(ClipDescription(says, arrayOf(OURS)), ClipData.Item(says))
+        else ClipData(ClipDescription(says, list.map { Mime.of(it.name) }.distinct().toTypedArray()), ClipData.Item(uris[0]))
         uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
-        val shadow = Shadow(view, says, look)
-        view.startDragAndDrop(clip, shadow, Carried(files, from, shadow), View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ or View.DRAG_FLAG_OPAQUE)
+        val mine = Carried(files, from, Shadow(view, says, look), view)
+        view.startDragAndDrop(clip, mine.shadow, mine, View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ or View.DRAG_FLAG_OPAQUE).also { if (it) carried = mine }
     } catch (_: RuntimeException) {
         // a file that isn't there any more, or one FileProvider can't give
         false
@@ -107,14 +115,14 @@ private fun carryOut(view: View, files: List<FileEntry>, from: Loc, look: Look):
 }
 
 private fun Desk.onDrag(e: DragEvent, view: View): Boolean {
-    val mine = e.localState as? Carried
+    val mine = e.localState as? Carried ?: carried
     val at = Offset(e.x, e.y)
     when (e.action) {
         DragEvent.ACTION_DRAG_STARTED -> return mine != null || e.clipDescription?.let { d -> (0 until d.mimeTypeCount).any { !d.getMimeType(it).startsWith("text/") } || d.hasMimeType("text/uri-list") } == true
         DragEvent.ACTION_DRAG_LOCATION -> if (mine != null) {
             if (!drag.active) {
                 drag.start(mine.files, mine.from, at)
-                view.updateDragShadow(NoShadow)
+                mine.view.updateDragShadow(NoShadow)
             }
             drag.move(at, copy = false, move = false)
         } else drag.guest(at)
@@ -131,9 +139,12 @@ private fun Desk.onDrag(e: DragEvent, view: View): Boolean {
         }
         DragEvent.ACTION_DRAG_EXITED -> {
             drag.cancel()
-            if (mine != null) view.updateDragShadow(mine.shadow)
+            mine?.run { this.view.updateDragShadow(shadow) }
         }
-        DragEvent.ACTION_DRAG_ENDED -> drag.cancel()
+        DragEvent.ACTION_DRAG_ENDED -> {
+            drag.cancel()
+            carried = null
+        }
     }
     return true
 }

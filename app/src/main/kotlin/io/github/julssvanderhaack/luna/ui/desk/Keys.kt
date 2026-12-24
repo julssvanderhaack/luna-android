@@ -23,6 +23,7 @@ val SHORTCUT_LIST = listOf(
     "Ctrl+T, Ctrl+W" to tr("Pestaña nueva y cerrar pestaña"),
     "Ctrl+Mayús+T" to tr("Recuperar la última pestaña cerrada"),
     "Ctrl+Tab" to tr("Pestaña siguiente"),
+    "Ctrl+N" to tr("Ventana nueva"),
     "F5, Ctrl+R" to tr("Actualizar"),
     "Ctrl+L, Alt+D" to tr("Escribir la ruta"),
     "Ctrl+F" to tr("Buscar archivos o texto"),
@@ -119,6 +120,7 @@ private fun Desk.shortcut(k: Int, ctrl: Boolean, shift: Boolean, alt: Boolean): 
         }
         ctrl -> when (k) {
             KeyEvent.KEYCODE_T -> vm.newTab()
+            KeyEvent.KEYCODE_N -> vm.newWindow?.invoke()
             KeyEvent.KEYCODE_W -> vm.closeTab(vm.tabIndex)
             KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_PAGE_DOWN -> vm.stepTab(1)
             KeyEvent.KEYCODE_PAGE_UP -> vm.stepTab(-1)

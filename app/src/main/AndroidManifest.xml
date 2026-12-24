@@ -43,6 +43,11 @@
             android:name="com.samsung.android.keepalive.density"
             android:value="true" />
 
+        <!-- the «new window» that Android's own desktop has in the bar of each app -->
+        <property
+            android:name="android.window.PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI"
+            android:value="true" />
+
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|colorMode|keyboard|keyboardHidden|navigation|touchscreen"
@@ -88,6 +93,24 @@
                 <data android:mimeType="application/x-bzip2" />
                 <data android:mimeType="application/zstd" />
             </intent-filter>
+        </activity>
+
+        <!-- «Ventana nueva», on a desktop: each one goes on its own -->
+        <activity
+            android:name=".WindowActivity"
+            android:autoRemoveFromRecents="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|colorMode|keyboard|keyboardHidden|navigation|touchscreen"
+            android:documentLaunchMode="always"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize">
+            <layout
+                android:defaultWidth="1160dp"
+                android:defaultHeight="740dp"
+                android:gravity="center"
+                android:minWidth="420dp"
+                android:minHeight="320dp" />
         </activity>
 
         <!-- «Compartir» → «Guardar en Luna» -->

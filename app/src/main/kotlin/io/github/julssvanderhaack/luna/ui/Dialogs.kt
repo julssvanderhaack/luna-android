@@ -1,17 +1,21 @@
 package io.github.julssvanderhaack.luna.ui
 
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -37,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.julssvanderhaack.luna.I18n
 import io.github.julssvanderhaack.luna.fs.FileEntry
 import io.github.julssvanderhaack.luna.fs.InfoSection
@@ -148,6 +154,7 @@ fun OpenAsDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
 
 @Composable
 fun PropertiesDialog(vm: MainViewModel, loc: Loc, entries: List<FileEntry>, onDismiss: () -> Unit) {
+    if (loc == Loc.Computer) return DriveProperties(vm, entries, onDismiss)
     val single = entries.singleOrNull()
     val needsCount = entries.any { it.isDir } || entries.size > 1
     val tally by produceState<Tally?>(null, entries) {
@@ -275,6 +282,39 @@ private fun PermissionsDialog(e: FileEntry, p: Perms, onDismiss: () -> Unit, onO
 @Composable
 private fun Box1(on: Boolean, onChange: () -> Unit) {
     if (LocalLook.current != null) Tick(on, Modifier.padding(6.dp).clickable(onClick = onChange)) else Checkbox(on, { onChange() })
+}
+
+/** Whole drives: what's taken up and what's left, without counting everything in them. */
+@Composable
+private fun DriveProperties(vm: MainViewModel, entries: List<FileEntry>, onDismiss: () -> Unit) {
+    val volumes by vm.volumes.collectAsStateWithLifecycle()
+    val list = volumes.filter { v -> entries.any { it.path == v.path } }
+    val total = list.sumOf { it.total }
+    val free = list.sumOf { it.free }
+    val used = if (total > 0) ((total - free).toFloat() / total).coerceIn(0f, 1f) else 0f
+    fun size(n: Long) = tr("%1 (%2 bytes)", formatSize(n), String.format(I18n.locale, "%,d", n))
+    LunaDialog(
+        onDismissRequest = onDismiss, width = 620.dp,
+        title = { Text(tr("Propiedades")) },
+        text = {
+            SelectionContainer {
+                Column {
+                    PropertyRow(tr("Nombre"), list.joinToString { it.label })
+                    list.singleOrNull()?.let {
+                        PropertyRow(tr("Tipo"), it.type.label)
+                        PropertyRow(tr("Ubicación"), it.path)
+                    }
+                    PropertyRow(tr("Ocupado"), size(total - free))
+                    PropertyRow(tr("Libre"), size(free))
+                    PropertyRow(tr("Capacidad"), size(total))
+                    Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(used).background(if (used > 0.9f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary))
+                    }
+                }
+            }
+        },
+        confirmButton = { DialogButton(tr("Cerrar"), onClick = onDismiss) },
+    )
 }
 
 @Composable

@@ -446,7 +446,8 @@ class Desk(val vm: MainViewModel, val context: Context) {
         val parent = loc.at(sel[0].parent)
         val together = sel.all { it.parent == sel[0].parent }
         if (dirs == sel.size) folderItems(sel, loc) else {
-            item(tr("Abrir"), "Intro") { if (found) open(sel, where = loc, among = finder.entries()) else open(sel, where = loc) }
+            // what opening it does, in the case of a program
+            item(if (one?.ext == "apk") tr("Instalar") else tr("Abrir"), "Intro") { if (found) open(sel, where = loc, among = finder.entries()) else open(sel, where = loc) }
             if (dirs == 0) {
                 if (one != null && (Previews.canShow(one) || ImageViewer.canShow(one))) item(tr("Vista previa"), "Espacio") { if (found) preview(sel, loc, finder.entries()) else preview(sel, loc) }
                 item(tr("Abrir con…")) { vm.localFiles(loc, sel) { files -> Opener.open(context, files.first(), chooser = true) } }
@@ -605,6 +606,7 @@ class Desk(val vm: MainViewModel, val context: Context) {
     fun mainMenu(): MenuBuilder.() -> Unit = {
         val s = settings
         item(tr("Pestaña nueva"), "Ctrl+T") { vm.newTab() }
+        item(tr("Ventana nueva"), "Ctrl+N", on = vm.newWindow != null) { vm.newWindow?.invoke() }
         item(tr("Nueva carpeta"), "Ctrl+Mayús+N", on = pane.loc.isFolder) { create(true) }
         sub(tr("Pestañas y espacios de trabajo")) {
             item(tr("Recuperar la pestaña cerrada"), "Ctrl+Mayús+T", on = vm.canReopen) { vm.reopenTab() }

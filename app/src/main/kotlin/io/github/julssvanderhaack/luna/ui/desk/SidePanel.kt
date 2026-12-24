@@ -154,6 +154,8 @@ private fun Places(desk: Desk, s: AppSettings) {
                 ) {
                     if (v.type != VolumeType.INTERNAL) item(tr("Expulsar")) { desk.eject(v) }
                     item(tr("Qué ocupa espacio")) { vm.open(Route.Usage(Loc.Local(v.path))) }
+                    sep()
+                    item(tr("Propiedades")) { desk.properties(listOf(v.entry), Loc.Computer) }
                 }
             }
             SectionName(tr("Red"))

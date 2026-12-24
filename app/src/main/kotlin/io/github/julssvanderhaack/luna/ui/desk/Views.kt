@@ -23,15 +23,16 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -42,15 +43,17 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -58,13 +61,16 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.julssvanderhaack.luna.fs.FileClass
 import io.github.julssvanderhaack.luna.fs.FileEntry
 import io.github.julssvanderhaack.luna.fs.Group
 import io.github.julssvanderhaack.luna.fs.GroupBy
@@ -76,6 +82,7 @@ import io.github.julssvanderhaack.luna.fs.VolumeType
 import io.github.julssvanderhaack.luna.fs.grouped
 import io.github.julssvanderhaack.luna.settings.AppSettings
 import io.github.julssvanderhaack.luna.settings.DeskView
+import io.github.julssvanderhaack.luna.theme.compose
 import io.github.julssvanderhaack.luna.tr
 import io.github.julssvanderhaack.luna.ui.Loc
 import io.github.julssvanderhaack.luna.ui.at
@@ -83,9 +90,6 @@ import io.github.julssvanderhaack.luna.ui.formatSize
 import io.github.julssvanderhaack.luna.ui.formatWhen
 import io.github.julssvanderhaack.luna.ui.plural
 import io.github.julssvanderhaack.luna.ui.rememberThumb
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
 
 /** Brings the current one into sight when it has been asked for ([show] says if it's there), and not again just for coming back. */
 @Composable
@@ -132,15 +136,25 @@ private fun Modifier.back(st: Look1): Modifier {
 @Composable
 private fun Scene.ink(st: Look1): Color = if (st.dim) look.muted else if (st.picked && active) look.accent else look.fg
 
+/** The icon of a drive, if it's one. */
+private fun Scene.driveOf(e: FileEntry): Line? = if (p.loc == Loc.Computer) driveIcon(desk.vm.volumes.value.firstOrNull { it.path == e.path }?.type ?: VolumeType.INTERNAL) else null
+
+/** The one of a folder with a name of its own. */
+private fun Scene.placeOf(e: FileEntry): Line? = if (e.isDir && p.loc is Loc.Local) knownFolder(e.path) else null
+
 /** Its thumbnail, or its icon. A drive has its own, and so do the folders with a name of their own. */
 @Composable
 private fun Scene.Art(e: FileEntry, side: Dp, dim: Boolean) {
     val l = look
-    val drive = if (p.loc == Loc.Computer) desk.vm.volumes.value.firstOrNull { it.path == e.path }?.type ?: VolumeType.INTERNAL else null
-    if (drive != null) return LineIcon(driveIcon(drive), side, if (dim) l.muted else l.accent)
+    driveOf(e)?.let { return LineIcon(it, side, if (dim) l.muted else l.accent) }
     val px = with(LocalDensity.current) { side.roundToPx() }
     val thumb = if (e.isDir) null else rememberThumb(e, px, local)
-    if (thumb == null) return GlyphIcon(e, side, dim = dim, place = if (e.isDir && p.loc is Loc.Local) knownFolder(e.path) else null)
+    if (thumb == null) {
+        if (!s.desk.cards) return GlyphIcon(e, side, dim = dim, place = placeOf(e))
+        // what goes with the cards: a line icon, of the accent if it's a folder
+        val ink = if (e.isDir) l.p.accent else l.p.foregroundDim
+        return LineIcon(placeOf(e) ?: Line.of(FileClass.of(e)), side, (if (dim) ink.mix(l.p.background, 0.5) else ink).compose())
+    }
     Box(Modifier.size(side), contentAlignment = Alignment.BottomCenter) {
         Image(
             thumb, null, Modifier.fillMaxSize(), alignment = Alignment.BottomCenter, alpha = if (dim) 0.5f else 1f,
@@ -212,8 +226,16 @@ fun Scene.IconsView() {
     val px = s.desk.icon.dp
     val style = l.text()
     val line = with(density) { style.lineHeight.toDp() }
-    val cellW = px * 1.75f + 16.dp
-    val cellH = px + line * 3 + 22.dp
+    val measurer = rememberTextMeasurer(cacheSize = 1)
+    val card = if (!s.desk.cards) null else remember(px, l, density) {
+        with(density) {
+            val small = l.text(DETAIL)
+            // ten of them, not to add up what one is rounded by
+            CardSize.of(px.value, l.s, line.value, small.lineHeight.toDp().value, measurer.measure("0000000000", small).multiParagraph.maxIntrinsicWidth.toDp().value / 10)
+        }
+    }
+    val cellW = card?.w?.dp ?: (px * 1.75f + 16.dp)
+    val cellH = card?.h?.dp ?: (px + line * 3 + 22.dp)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val across = ((maxWidth - 12.dp) / cellW).toInt().coerceAtLeast(1)
         val page = (maxHeight / cellH).toInt().coerceAtLeast(1)
@@ -239,7 +261,7 @@ fun Scene.IconsView() {
                         Say("${c.count}", l.text(0.92f, l.muted), Modifier.padding(start = 8.dp, end = 10.dp))
                         Rule(Modifier.weight(1f))
                     }
-                    is Cell.Item -> IconCell(c.e, px, cellW, cellH)
+                    is Cell.Item -> if (card != null) CardCell(c.e, card) else IconCell(c.e, px, cellW, cellH)
                 }
             }
         }
@@ -257,16 +279,50 @@ private fun Scene.IconCell(e: FileEntry, px: Dp, w: Dp, h: Dp) {
             Modifier.spot(p.spots, e.path).then(folderZone(e)).hoverable(taps).back(st).padding(start = 5.dp, end = 5.dp, top = 4.dp, bottom = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box {
-                Art(e, px, st.dim)
-                val tag = labels.tagOf(e.path)
-                if (tag != null) Box(Modifier.align(Alignment.BottomEnd).size(px * 0.18f + 4.dp).clip(CircleShape).background(l.surface).padding(2.dp).clip(CircleShape).background(l.tag(tag)))
-            }
+            val tag = labels.tagOf(e.path)?.let(l::tag)
+            Box(if (tag == null) Modifier else Modifier.drawWithContent { drawContent(); dot(Rect(Offset.Zero, size), tag, l.surface, 0.18f) }) { Art(e, px, st.dim) }
             Spacer(Modifier.height(5.dp))
             if (p.renaming == e.path) Rename(e, Modifier.width(w - 14.dp))
             else NameBelow(e.name, l.text(color = ink(st)).let { if (e.isLink) it.copy(fontStyle = FontStyle.Italic) else it }, w - 10.dp)
         }
     }
+}
+
+/** The letter of the line under the name, next to the name's. */
+private const val DETAIL = 0.88f
+
+/** Here it's the drawing that says if it's picked, and not what's behind. */
+@Composable
+private fun Scene.CardCell(e: FileEntry, z: CardSize) {
+    val l = look
+    val taps = remember { MutableInteractionSource() }
+    val st = lookOf(e, taps)
+    Box(Modifier.size(z.w.dp, z.h.dp).padding(top = (CardSize.TOP - 4).dp), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.spot(p.spots, e.path).then(folderZone(e)).hoverable(taps).back(Look1(picked = false, hot = false, st.dim, st.target, st.ring))
+                .widened(7.dp, (z.w - 6).dp).widthIn(min = z.detail.dp).padding(top = 4.dp, bottom = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(z.artW.dp, z.artH.dp)) { CardArt(e, z, CardState(st.picked, st.hot, st.dim), local, driveOf(e), placeOf(e), labels.tagOf(e.path)?.let(l::tag)) }
+            Spacer(Modifier.height(CardSize.GAP.dp))
+            if (p.renaming == e.path) return@Column Rename(e, Modifier.width((z.w - 14).dp))
+            NameBelow(e.name, l.text(color = ink(st)).let { if (e.isLink) it.copy(fontStyle = FontStyle.Italic) else it }, (z.w - 10).dp, lines = 2, end = true)
+            Say(detailOf(e, z.short), l.text(DETAIL, l.muted), Modifier.padding(top = 2.dp).widthIn(max = (z.w - if (z.short) 8 else 14).dp))
+        }
+    }
+}
+
+/** What goes under the name; of a drive, what it has left. */
+@Composable
+private fun Scene.detailOf(e: FileEntry, short: Boolean): String =
+    if (p.loc == Loc.Computer) desk.vm.volumes.value.firstOrNull { it.path == e.path && it.total > 0 }?.let { tr("%1 libres", formatSize(it.free)) }.orEmpty()
+    else cardDetail(e, countIn(e), short)
+
+/** With [by] more on each side, as long as it doesn't go over [most]. */
+private fun Modifier.widened(by: Dp, most: Dp) = layout { m, c ->
+    val p = m.measure(c.copy(minWidth = 0, maxWidth = most.roundToPx()))
+    val w = minOf(p.width + 2 * by.roundToPx(), most.roundToPx())
+    layout(w, p.height) { p.place((w - p.width) / 2, 0) }
 }
 
 /** A folder takes what's dropped on it. */
@@ -417,15 +473,8 @@ private fun Scene.CellText(c: Col, e: FileEntry, w: Dp, largest: Long) {
     }
 }
 
-/** How many things a folder of the phone or a pendrive has. */
 @Composable
-private fun Scene.countIn(e: FileEntry): Int? {
-    if (!local || p.loc == Loc.Bin) return null
-    val n by produceState<Int?>(null, e.path, e.modified) {
-        value = withContext(Dispatchers.IO) { File(e.path).list()?.let { all -> if (s.showHidden) all.size else all.count { !it.startsWith('.') } } }
-    }
-    return n
-}
+private fun Scene.countIn(e: FileEntry): Int? = rememberCount(e, local && p.loc != Loc.Bin, s.showHidden)
 
 // ---- compact ----
 

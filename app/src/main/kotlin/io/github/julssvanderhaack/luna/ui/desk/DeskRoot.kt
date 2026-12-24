@@ -117,7 +117,7 @@ private fun ColorScheme.forDesk(l: Look) = copy(
 )
 
 /** The colours of the wallpaper as a theme of Luna's; those Material doesn't have come from [base]. */
-private fun ColorScheme.asPalette(base: ResolvedPalette): ResolvedPalette {
+fun ColorScheme.asPalette(base: ResolvedPalette): ResolvedPalette {
     fun Color.rgb() = Rgb(toArgb() and 0xffffff)
     return base.copy(
         background = surface.rgb(), backgroundDark = surfaceContainerLowest.rgb(), backgroundDarker = surfaceContainerLowest.rgb(), backgroundLight = surfaceContainerHigh.rgb(), foreground = onSurface.rgb(),

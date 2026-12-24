@@ -205,7 +205,7 @@ private fun settingsOf(desk: Desk, s: AppSettings, onLanguage: () -> Unit): List
             1, 2, tr("Aspecto de escritorio"), DeskMode.entries.map { it to it.label }, d.mode, tr("Si no, Luna se ve como en el móvil."),
         ) { m -> vm.setDesk { it.copy(mode = m) } },
         tick(1, 2, "", tr("Barra lateral"), d.sidebar) { on -> vm.setDesk { it.copy(sidebar = on) } },
-        choice(1, 2, tr("Iconos de los archivos"), listOf(true to tr("Los de la versión de escritorio"), false to tr("Un dibujo por tipo")), s.badges) { vm.setBadges(it) },
+        choice(1, 2, tr("Iconos de los archivos"), listOf(false to tr("Los de Cid"), true to tr("Tarjetas")), d.cards) { on -> vm.setDesk { it.copy(cards = on) } },
 
         tick(2, 0, tr("Abrir"), tr("Abrir con un solo clic"), d.singleClick) { on -> vm.setDesk { it.copy(singleClick = on) } },
         tick(2, 0, "", tr("Abrir en Luna los textos, los comprimidos y los documentos de Office"), s.openInLuna) { vm.setOpenInLuna(it) },

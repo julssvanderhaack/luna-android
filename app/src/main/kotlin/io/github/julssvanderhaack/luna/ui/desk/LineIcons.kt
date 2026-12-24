@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.julssvanderhaack.luna.fs.FileClass
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -48,7 +49,28 @@ import kotlin.math.sin
 enum class Line {
     SIDEBAR, SPLIT, FOLDER, SEARCH, GEAR, CHEVRON_DOWN, CHEVRON_RIGHT, CHEVRON_LEFT, CLOSE, MINUS, PLUS, CHECK, LEFT, RIGHT, UP, DOWN, EYE, EDIT,
     HOME, DESKTOP, DOCUMENTS, DOWNLOADS, MUSIC, PICTURES, VIDEOS, RECENT, STAR, TAG, TRASH, COMPUTER, PHONE, DRIVE, USB, NETWORK, DISC, BOOKMARK, PIN,
-    ICONS, COMPACT, LIST, DETAILS, TREE, COLUMNS, PLAY, FILE, ARCHIVE, CODE, SPREADSHEET, PRESENTATION, FONT, PACKAGE, CAMERA,
+    ICONS, COMPACT, LIST, DETAILS, TREE, COLUMNS, PLAY, FILE, ARCHIVE, CODE, SPREADSHEET, PRESENTATION, FONT, PACKAGE, CAMERA, PROGRAM, DATABASE;
+
+    companion object {
+        /** The one of a class of files. */
+        fun of(c: FileClass): Line = when (c) {
+            FileClass.FOLDER -> FOLDER
+            FileClass.IMAGE -> PICTURES
+            FileClass.VIDEO -> VIDEOS
+            FileClass.MUSIC -> MUSIC
+            FileClass.DOCUMENT -> DOCUMENTS
+            FileClass.SPREADSHEET -> SPREADSHEET
+            FileClass.PRESENTATION -> PRESENTATION
+            FileClass.CODE -> CODE
+            FileClass.ARCHIVE -> ARCHIVE
+            FileClass.DISK -> DISC
+            FileClass.PACKAGE -> PACKAGE
+            FileClass.PROGRAM -> PROGRAM
+            FileClass.FONT -> FONT
+            FileClass.DATABASE -> DATABASE
+            FileClass.OTHER -> FILE
+        }
+    }
 }
 
 @Composable
@@ -287,6 +309,22 @@ fun DrawScope.line(icon: Line, c: Offset, side: Float, color: Color) {
             closed(12f, 3f, 20f, 7.5f, 20f, 16.5f, 12f, 21f, 4f, 16.5f, 4f, 7.5f)
             line(4f, 7.5f, 12f, 12f, 20f, 7.5f)
             line(12f, 12f, 12f, 21f)
+        }
+        Line.PROGRAM -> {
+            boxed(3f, 4f, 18f, 16f, 2f)
+            line(7f, 10f, 10f, 12.5f, 7f, 15f)
+            line(12f, 15f, 17f, 15f)
+        }
+        Line.DATABASE -> {
+            // a cylinder: the whole lid, and of the rest, the half in front
+            fun round(y: Float, turn: Float) = line(*FloatArray(50) { i ->
+                val a = turn * (i / 2) / 24
+                if (i % 2 == 0) 12 + 7.5f * cos(a) else y + 2.5f * sin(a)
+            })
+            round(6.5f, 2 * PI.toFloat())
+            round(12f, PI.toFloat())
+            round(17.5f, PI.toFloat())
+            for (x in listOf(4.5f, 19.5f)) line(x, 6.5f, x, 17.5f)
         }
     }
 }
