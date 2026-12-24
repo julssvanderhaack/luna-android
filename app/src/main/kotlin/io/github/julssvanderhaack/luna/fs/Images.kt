@@ -66,7 +66,8 @@ object Images {
                 dst.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
                 dst.saveAttributes()
             }
-            if (out.exists() && !out.delete() || !tmp.renameTo(out)) throw IOException(tr("No se ha podido guardar «%1»", out.name))
+            // over the old one in one go; if this drive can't, one after the other
+            if (!tmp.renameTo(out) && !(out.delete() && tmp.renameTo(out))) throw IOException(tr("No se ha podido guardar «%1»", out.name))
         } finally {
             tmp.delete()
         }

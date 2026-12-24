@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.WifiFind
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.rounded.SdCard
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SpaceDashboard
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,10 +46,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.julssvanderhaack.luna.R
+import io.github.julssvanderhaack.luna.fs.Tag
 import io.github.julssvanderhaack.luna.fs.VolumeType
 import io.github.julssvanderhaack.luna.server.SftpServerService
 import io.github.julssvanderhaack.luna.theme.LocalPalette
 import io.github.julssvanderhaack.luna.theme.compose
+import io.github.julssvanderhaack.luna.ui.desk.tag
 
 /** Opens the side drawer; screens put it behind their ☰ button. */
 val LocalOpenDrawer = staticCompositionLocalOf<() -> Unit> { {} }
@@ -69,6 +74,8 @@ fun LunaDrawer(vm: MainViewModel, close: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val server by SftpServerService.state.collectAsStateWithLifecycle()
     val found by vm.found.collectAsStateWithLifecycle()
+    val labels by vm.labels.collectAsStateWithLifecycle()
+    val running by vm.operations.running.collectAsStateWithLifecycle()
     val route = vm.stack.last()
     val here = (route as? Route.Browse)?.loc
 
@@ -90,7 +97,7 @@ fun LunaDrawer(vm: MainViewModel, close: () -> Unit) {
         LazyColumn(Modifier.padding(horizontal = 12.dp)) {
             item {
                 Row(Modifier.padding(start = 16.dp, top = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.mipmap.ic_launcher_round), null, modifier = Modifier.size(36.dp))
+                    Image(painterResource(R.mipmap.ic_luna), null, modifier = Modifier.size(36.dp))
                     Text(tr("Luna"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
                 }
                 Item(Icons.Rounded.SpaceDashboard, tr("Inicio"), selected = route == Route.Home) { open(Route.Home) }
@@ -107,6 +114,15 @@ fun LunaDrawer(vm: MainViewModel, close: () -> Unit) {
                     if (v.type == VolumeType.USB) Icons.Rounded.Usb else Icons.Rounded.SdCard, v.label,
                     tr("%1 libres", formatSize(v.free)), selected = here == Loc.Local(v.path),
                 ) { go(Loc.Local(v.path)) }
+            }
+
+            item { Header(tr("Etiquetas")) }
+            items(listOf<Tag?>(null) + labels.used, key = { "tag:" + it?.name }) { t ->
+                val loc = Loc.Labelled(t)
+                Item(
+                    if (t == null) Icons.Rounded.Bookmark else Icons.Rounded.Circle, locTitle(vm, loc),
+                    tint = if (t == null) MaterialTheme.colorScheme.primary else LocalPalette.current.tag(t), selected = here == loc,
+                ) { go(loc) }
             }
 
             item { Header(tr("Accesos rápidos")) }
@@ -140,6 +156,9 @@ fun LunaDrawer(vm: MainViewModel, close: () -> Unit) {
                     selected = route == Route.PhoneServer,
                 ) { open(Route.PhoneServer) }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                Item(
+                    Icons.Rounded.SwapVert, tr("Operaciones"), if (running.isEmpty()) null else tr("%1 en curso", running.size), selected = route == Route.Operations,
+                ) { open(Route.Operations) }
                 Item(Icons.Rounded.Settings, tr("Ajustes"), selected = route == Route.Settings) { open(Route.Settings) }
             }
         }

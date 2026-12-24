@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 
-enum class VolumeType { INTERNAL, USB, SD }
+enum class VolumeType(val label: String) { INTERNAL(tr("Almacenamiento interno")), USB(tr("Unidad USB")), SD(tr("Tarjeta SD")) }
 
 data class Volume(
     val label: String,
@@ -19,7 +19,10 @@ data class Volume(
     val total: Long,
     val free: Long,
     val readOnly: Boolean,
-)
+) {
+    /** As it's listed in «Este equipo». */
+    val entry get() = FileEntry(label, path, true, 0, 0)
+}
 
 /**
  * Internal storage plus whatever is plugged in. StorageManager calls back when
@@ -58,10 +61,7 @@ class Volumes(private val context: Context) {
         }
         val stat = runCatching { StatFs(dir.path) }.getOrNull()
         Volume(
-            label = when (type) {
-                VolumeType.INTERNAL -> tr("Almacenamiento interno")
-                else -> desc.ifBlank { if (type == VolumeType.USB) tr("Unidad USB") else tr("Tarjeta SD") }
-            },
+            label = if (type == VolumeType.INTERNAL) type.label else desc.ifBlank { type.label },
             path = dir.path,
             type = type,
             total = stat?.totalBytes ?: 0,

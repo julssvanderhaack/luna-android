@@ -16,6 +16,8 @@ data class TrashItem(
     /** Milliseconds since the epoch. */
     val deleted: Long,
     val info: File,
+    /** [deleted] was written down when it was thrown away; otherwise it's a guess. */
+    val dated: Boolean = true,
 )
 
 /**
@@ -36,7 +38,7 @@ object Trash {
         val files = File(root, "files")
         val info = File(root, "info")
         if (!files.isDirectory && !files.mkdirs() || !info.isDirectory && !info.mkdirs()) {
-            throw IOException(tr("No se puede crear la papelera en %1", volumeRoot))
+            throw IOException(tr("no se puede crear la papelera en %1", volumeRoot))
         }
         // keeps the gallery and Recientes from showing what was thrown away
         File(root, ".nomedia").takeIf { !it.exists() }?.createNewFile()
@@ -47,7 +49,7 @@ object Trash {
         val target = File(files, name)
         if (!f.renameTo(target)) {
             infoFile.delete()
-            throw IOException(tr("No se ha podido mover «%1» a la papelera", f.name))
+            throw IOException(if (f.exists()) tr("no hay permiso") else tr("ya no está"))
         }
         return TrashItem(LocalVfs.entry(target), f.absolutePath, now, infoFile)
     }
@@ -65,26 +67,35 @@ object Trash {
             val path = lines.firstOrNull { it.startsWith("Path=") }?.removePrefix("Path=")?.let(::decode) ?: return@mapNotNull null
             val deleted = lines.firstOrNull { it.startsWith("DeletionDate=") }?.removePrefix("DeletionDate=")?.let {
                 runCatching { LocalDateTime.parse(it, stamp).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
-            } ?: info.lastModified()
-            TrashItem(LocalVfs.entry(file), path, deleted, info)
+            }
+            TrashItem(LocalVfs.entry(file), path, deleted ?: info.lastModified(), info, dated = deleted != null)
         }.sortedByDescending { it.deleted }
     }
 
     /** Puts it back where it was ("nombre (2)" if that's taken now); returns the path it went to. */
     fun restore(item: TrashItem, exact: Boolean = false): String {
         val orig = File(item.originalPath)
-        val parent = orig.parentFile ?: throw IOException(tr("Ruta no válida"))
-        if (!parent.isDirectory && !parent.mkdirs()) throw IOException(tr("No se puede recrear %1", parent.path))
+        val parent = orig.parentFile ?: throw IOException(tr("ruta no válida"))
+        if (!parent.isDirectory && !parent.mkdirs()) throw IOException(tr("no se puede recrear %1", parent.path))
         val target = if (exact && !orig.exists()) orig else File(parent, Paths.freeName(orig.name, item.entry.isDir) { File(parent, it).exists() })
-        if (!File(item.entry.path).renameTo(target)) throw IOException(tr("No se ha podido restaurar «%1»", orig.name))
+        if (!File(item.entry.path).renameTo(target)) throw IOException(if (File(item.entry.path).exists()) tr("no hay permiso") else tr("ya no está en la papelera"))
         item.info.delete()
         return target.path
     }
 
-    /** Gone for good. */
-    fun purge(item: TrashItem) {
-        File(item.entry.path).let { if (it.isDirectory && !java.nio.file.Files.isSymbolicLink(it.toPath())) it.deleteRecursively() else it.delete() }
-        item.info.delete()
+    /** Gone for good; false if it couldn't be, and then it stays in the trash. */
+    fun purge(item: TrashItem): Boolean {
+        val f = File(item.entry.path)
+        val gone = if (f.isDirectory && !java.nio.file.Files.isSymbolicLink(f.toPath())) f.deleteRecursively() else f.delete() || !f.exists()
+        if (gone) item.info.delete()
+        return gone
+    }
+
+    /** Purges what has been in the trash of [volumeRoot] for more than [days] days; returns how many. */
+    fun purgeOlder(volumeRoot: String, days: Int, now: Long = System.currentTimeMillis()): Int {
+        val limit = now - days * 86_400_000L
+        // only with a date of its own: a file date is no reason to delete anything
+        return list(volumeRoot).count { it.dated && it.deleted < limit && purge(it) }
     }
 
     private fun encode(path: String) = path.split('/').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }

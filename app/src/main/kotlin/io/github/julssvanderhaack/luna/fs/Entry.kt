@@ -1,5 +1,7 @@
 package io.github.julssvanderhaack.luna.fs
 
+import io.github.julssvanderhaack.luna.tr
+
 /** One file or folder, local or remote. [path] is absolute within its [Vfs]. */
 data class FileEntry(
     val name: String,
@@ -48,6 +50,25 @@ object Paths {
 
 enum class Kind {
     FOLDER, IMAGE, VIDEO, AUDIO, PDF, TEXT, CODE, DOCUMENT, SHEET, SLIDES, ARCHIVE, APK, EBOOK, FONT, OTHER;
+
+    /** The heading when grouping by type. */
+    val plural: String get() = when (this) {
+        FOLDER -> tr("Carpetas")
+        IMAGE -> tr("Imágenes")
+        VIDEO -> tr("Vídeos")
+        AUDIO -> tr("Audio")
+        PDF -> tr("PDF")
+        TEXT -> tr("Texto")
+        CODE -> tr("Código")
+        DOCUMENT -> tr("Documentos")
+        SHEET -> tr("Hojas de cálculo")
+        SLIDES -> tr("Presentaciones")
+        ARCHIVE -> tr("Comprimidos")
+        APK -> tr("Aplicaciones")
+        EBOOK -> tr("Libros")
+        FONT -> tr("Tipos de letra")
+        OTHER -> tr("Otros")
+    }
 
     companion object {
         private val byExt: Map<String, Kind> = buildMap {

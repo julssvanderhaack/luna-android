@@ -1,13 +1,108 @@
 # Luna para Android
 
 Explorador de archivos para el móvil, hermano de [Luna de escritorio](https://github.com/julssvanderhaack/luna)
-(C++/Qt6). Mismo nombre, mismo gato siamés y los mismos temas de Omarchy que
-[Sonata para Android](../sonata-android), pero pensado para el dedo: accesos rápidos al estilo
-de «Mis archivos» de Samsung y un menú de pulsación larga con las opciones del escritorio.
+(Rust). Mismo nombre, mismo gato siamés y los mismos temas que Omarchy y que
+[Sonata para Android](../sonata-android). En la mano está pensado para el dedo: accesos rápidos
+al estilo de «Mis archivos» de Samsung y un menú de pulsación larga con las opciones del
+escritorio. En **Samsung DeX** se ve y se maneja como Luna de escritorio.
 
 | Inicio | Pulsación larga | Servidor SFTP |
 |---|---|---|
 | ![](docs/capturas/inicio.png) | ![](docs/capturas/menu.png) | ![](docs/capturas/servidor.png) |
+
+![](docs/capturas/dex.png)
+
+## Novedades de la v0.7
+
+Lo último de Luna de escritorio (hasta la 0.9.3.3):
+
+![](docs/capturas/tarjetas.png)
+
+- **Tarjetas**, la otra forma de ver los iconos: las fotos enteras, las primeras líneas de los
+  textos y lo demás con el dibujo de su tipo y su extensión; debajo del nombre, lo que ocupa y de
+  cuándo es. Al hacer los iconos más pequeños también se juntan. Se eligen en *Ajustes → Iconos de
+  los archivos* (en DeX, *Ajustes → Apariencia → Ventana*); en el móvil se ven en la cuadrícula y
+  en los recientes de Inicio.
+- **Varias ventanas en DeX**: con Luna a la vista, su icono abre otra (si está minimizada, la
+  recupera); también Ctrl+N y *Luna → Ventana nueva*. Se copia, se corta y se arrastra de una a
+  otra. Las pestañas que vuelven al abrir Luna son las de la primera ventana.
+- **Propiedades de una unidad**, con clic derecho en la barra lateral: lo ocupado, lo libre y la
+  capacidad.
+- El menú de un APK dice **Instalar**, que es lo que hace.
+- Los nombres largos se parten por el punto, y no a mitad de la extensión.
+
+## Novedades de la v0.6
+
+### Luna en DeX, como en el ordenador
+
+Con el móvil en DeX (o en cualquier otra pantalla que no sea la suya) Luna cambia sola a la
+ventana de la versión de escritorio, con las mismas medidas, iconos y letras (Ubuntu y
+JetBrains Mono); al desconectarlo vuelve a la del móvil con las mismas pestañas. Se puede dejar
+puesta siempre, o nunca, en *Ajustes → Aspecto de escritorio*.
+
+- **La ventana**: barra lateral con lugares, etiquetas, marcadores, unidades y red; pestañas con
+  el color de lo que son; ruta por carpetas, con la lista de las de al lado en cada flecha, o
+  escrita (Ctrl+L); barra de estado; y seis vistas: Iconos, Compacta, Lista, Lista detallada,
+  Árbol y Columnas (Ctrl+1…6).
+- **Dos paneles** (F3) y arrastrar de uno a otro, a una carpeta, a una pestaña, a la ruta o a los
+  marcadores. También a las ventanas de otras aplicaciones, y desde ellas.
+- **Ratón**: clic derecho con el menú de cada cosa, rectángulo de selección, Ctrl y Mayús para
+  sumar, clic central para abrir en otra pestaña y Ctrl+rueda para el tamaño de los iconos.
+- **Teclado**: los atajos de Luna de escritorio, con la lista en *Luna → Atajos de teclado*; la
+  **paleta de comandos** (Ctrl+Mayús+P); *Ir a una carpeta* (Ctrl+P); escribir para saltar a un
+  archivo; y Espacio para la vista previa.
+- **Panel de búsqueda** (Ctrl+F) por nombre o por contenido, con las líneas donde aparece,
+  palabra completa, expresiones regulares y filtros. Los resultados se arrastran y tienen su menú.
+- Copiar y pegar **entre Luna y las demás aplicaciones**.
+
+### Red (v0.6.1)
+
+- **Android 17** no deja que una aplicación use la red local sin permiso, ni para conectarse a
+  un equipo ni para que otro entre: no da ningún error, la conexión simplemente no llega. Luna lo
+  pide ahora al encender el servidor SFTP y al abrir un servidor de tu red; antes solo lo pedía
+  *Buscar servidores en tu red*, y sin él el servidor parecía encendido y no entraba nadie.
+- Lo que falla al conectar se explica: el servidor no contesta, no acepta conexiones en ese
+  puerto o no se encuentra su nombre. Antes algunos de esos fallos salían como contraseña
+  incorrecta.
+
+### Copias
+
+- **Varias a la vez**, con la velocidad, su gráfica, lo que falta y el historial en
+  *Operaciones*. Siguen al salir de Luna o apagar la pantalla, con su notificación.
+- **No dejan nada a medias**: cada archivo se escribe con otro nombre y solo pasa al suyo cuando
+  está entero, incluso al reemplazar. Antes de empezar se mira si cabe (y si la unidad, FAT32,
+  admite archivos de más de 4 GB), y al mover a un USB se comprueba que está escrito antes de
+  borrar el original.
+- Cancelar conserva lo que ya estaba hecho y deja deshacerlo. Lo que falla se dice archivo por
+  archivo, sin parar los demás.
+
+### Organizar
+
+- **Etiquetas de color y Destacados**, que siguen a los archivos al moverlos o renombrarlos.
+- **Buscar duplicados** por su contenido y **Comparar carpetas** (también con un servidor), para
+  copiar lo que falta en un lado o sincronizar los dos.
+- **Agrupar** por tipo, por fecha o por meses, y **lo que ocupa cada carpeta** en las listas.
+- **Renombrar en lote** como en el escritorio: buscar y reemplazar (con expresiones regulares),
+  añadir texto, plantillas con `{nombre}`, `{n}` y `{fecha}`, y mayúsculas o minúsculas.
+- **Pestañas fijas y espacios de trabajo**; se recupera la última cerrada, y las que había al
+  volver a abrir Luna.
+- La **papelera se vacía sola** de lo que lleve más días de los que digas.
+- **Extraer en…** otra carpeta, y varios comprimidos a la vez.
+
+### Con las demás aplicaciones
+
+- «Abrir con» **Luna** para textos, código y comprimidos, y para abrir una carpeta desde otra
+  aplicación. **Compartir → Guardar en Luna** guarda en cualquier carpeta, USB o servidor lo que
+  otra aplicación comparta. También se pega lo que otra haya copiado.
+
+### Aspecto
+
+- **Icono nuevo**, y los **iconos de archivo del escritorio**: cada lenguaje con sus letras y su
+  color (se puede volver a los de antes en Ajustes).
+- **35 temas más**, los de Luna de escritorio: Ayu, Dracula, One Dark, Solarized… 62 en total.
+- Vista previa de **código en color**, y en Markdown casillas, tachados y enlaces que se abren.
+- La búsqueda entiende `*`, `?` y `[a-z]`, filtra por tipo y, al cerrarla, la carpeta sigue por
+  donde estaba.
 
 ## Novedades de la v0.5
 
@@ -20,7 +115,7 @@ Lo que tenía Luna de escritorio y le faltaba al móvil:
 - **Deshacer y rehacer** (⋮ de la carpeta, o «Deshacer» en el aviso) de copiar, mover,
   renombrar, enviar a la papelera, crear, comprimir y extraer.
 - **Conflictos al pegar**: si algo ya existe, Luna pregunta —Reemplazar (o *Combinar* para
-  carpetas), Mantener ambos o Saltar, con «lo mismo con los demás»— en vez de renombrar
+  carpetas), Conservar ambos u Omitir, con «lo mismo con los demás»— en vez de renombrar
   siempre a «nombre (2)».
 - **Pestañas**: «Abrir en una pestaña nueva» en la pulsación larga, ⋮ → Nueva pestaña, y el
   botón de pestañas para saltar entre ellas o cerrarlas. Cada pestaña recuerda su recorrido.
@@ -94,7 +189,8 @@ Lo que tenía Luna de escritorio y le faltaba al móvil:
   claves públicas autorizadas, carpeta raíz (interno o un USB), modo solo lectura. Solo SFTP:
   sin terminal ni redirección de puertos. Notificación con «Detener». Mientras está
   encendido se anuncia en la red (mDNS, `_sftp-ssh._tcp`): Luna de escritorio lo muestra
-  solo en *Red* como «Luna en <tu móvil>».
+  solo en *Red* como «Luna en <tu móvil>». Su pantalla dice quién se ha conectado y, si alguien
+  no entra, por qué: la contraseña, una clave sin autorizar o una huella que el PC no reconoce.
 - Los 27 temas de Omarchy, editor de temas e importar/exportar `colors.toml` (de Sonata). Los
   colores de cada tipo de archivo salen de los colores de terminal del tema.
 
@@ -149,20 +245,28 @@ mover, comprimir y extraer de verdad, la papelera, los conflictos y el cifrado (
 abrir con `gpg` lo que cifra Luna y al revés, si `gpg` está instalado). `RemoteTest` prueba
 SMB y FTP(S) contra servidores reales si se le dan con `LUNA_SMB=host:puerto:recurso:usuario:clave`,
 `LUNA_FTP=host:puerto:usuario:clave` y `LUNA_FTPS=…`. `I18nTest` comprueba que cada texto
-tiene su traducción en `app/src/main/assets/i18n/en.tsv`.
+tiene su traducción en `app/src/main/assets/i18n/en.tsv`. `DeskTest` prueba lo que la ventana de
+DeX calcula: qué cabe en la ruta, adónde llevan las flechas en cada vista, los colores del código…
 
-`tools/import-omarchy-themes.sh` vuelve a copiar los temas instalados.
+`tools/import-omarchy-themes.sh` vuelve a copiar los temas instalados, y
+`tools/import-desktop-themes.py ../luna` los que son solo de Luna de escritorio.
+
+El aspecto de escritorio está en `ui/desk`: las medidas y los colores (`Look.kt`) y los iconos
+(`LineIcons.kt`, `FileIcons.kt`) salen de los de Luna de escritorio (`theme.rs`, `lineicons.rs`,
+`fileicons.rs`). Un dp en DeX es un punto allí.
 
 ## Pendiente
 
 - Discos NTFS que el móvil no monta (haría falta libaums o similar).
-- Copias largas en un servicio en primer plano (ahora siguen al salir de la pantalla, no si
-  Android mata la app).
 - WebDAV y NFS; RAR (formato cerrado).
-- Del escritorio no se han traído, por no tener sentido en el móvil: la terminal integrada,
-  el estado de git, la vista dividida en dos paneles, los atajos de teclado, crear enlaces
-  simbólicos (Android no deja en el almacenamiento compartido) y lo propio de Omarchy.
+- Del escritorio no se han traído la terminal integrada, el estado de git, crear enlaces
+  simbólicos (Android no deja en el almacenamiento compartido) ni lo propio de Windows. En DeX
+  los botones de la ventana los pone Samsung.
 
 ## Licencia
 
-GPL-3.0, como Luna de escritorio. Los temas son de sus autores en Omarchy.
+GPL-3.0, como Luna de escritorio. Los temas son de sus autores: los de Omarchy, y los que vienen
+del escritorio, en buena parte de [tinted-theming](https://github.com/tinted-theming/schemes)
+(MIT). Los iconos de línea de DeX son de Folio (MIT), como en el escritorio. Letras:
+[Ubuntu](https://design.ubuntu.com/font) (Ubuntu Font Licence 1.0) y
+[JetBrains Mono](https://www.jetbrains.com/lp/mono/) (SIL OFL 1.1).

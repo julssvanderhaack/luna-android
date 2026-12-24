@@ -6,7 +6,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** A connected server, whatever its protocol. */
 interface RemoteVfs : Vfs {
     val server: Server
-    val isOpen: Boolean
+    override val isOpen: Boolean
     /** Where browsing starts. */
     val home: String
     fun close()
@@ -15,16 +15,19 @@ interface RemoteVfs : Vfs {
 /**
  * One live connection per saved server, made on first use and reused until
  * it drops: SFTP through [Sftp] (host keys, private keys), SMB and FTP here.
+ * [network] says whether Android lets Luna into the local network.
  */
-class Remotes(private val store: ServerStore) {
+class Remotes(private val store: ServerStore, private val network: () -> Boolean = { true }) {
     val sftp = Sftp(store)
     private val others = ConcurrentHashMap<String, RemoteVfs>()
 
     /** Passwords typed for servers that don't save one; gone when the process dies. */
     val typedPasswords get() = sftp.typedPasswords
 
-    /** Blocking. Throws [HostKeyException] (SFTP) or [AuthException] for the UI to handle. */
+    /** Blocking. Throws [HostKeyException] (SFTP), [AuthException] or [NoNetworkException] for the UI to handle. */
     fun connect(s: Server): RemoteVfs {
+        // without the permission it would only time out
+        if (!isOpen(s.id) && !network() && LocalNetwork.has(s.host)) throw NoNetworkException()
         if (s.protocol == Protocol.SFTP) return sftp.connect(s)
         others[s.id]?.takeIf { it.isOpen }?.let { return it }
         others.remove(s.id)?.close()
@@ -36,6 +39,8 @@ class Remotes(private val store: ServerStore) {
         others[s.id] = vfs
         return vfs
     }
+
+    fun isOpen(serverId: String) = sftp.connected(serverId) != null || others[serverId]?.isOpen == true
 
     fun disconnect(serverId: String) {
         sftp.disconnect(serverId)

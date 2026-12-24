@@ -1,6 +1,5 @@
 package io.github.julssvanderhaack.luna.ui
 
-import io.github.julssvanderhaack.luna.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -26,13 +25,11 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.RestoreFromTrash
 import androidx.compose.material.icons.rounded.SelectAll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +48,9 @@ import io.github.julssvanderhaack.luna.fs.FileEntry
 import io.github.julssvanderhaack.luna.fs.KeyInfo
 import io.github.julssvanderhaack.luna.fs.Paths
 import io.github.julssvanderhaack.luna.fs.TrashItem
+import io.github.julssvanderhaack.luna.tr
+import io.github.julssvanderhaack.luna.ui.desk.LocalLook
+import io.github.julssvanderhaack.luna.ui.desk.mono
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -84,7 +84,7 @@ fun TrashScreen(vm: MainViewModel) {
                     Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp))
                     Text(tr("La papelera está vacía"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        tr("Lo que eliminas del móvil o de un USB viene aquí, en la carpeta .Trash-luna de cada uno."),
+                        tr("Lo que eliminas del móvil o de un USB viene aquí, en la carpeta .Trash-luna de cada uno."), textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
@@ -116,17 +116,26 @@ fun TrashScreen(vm: MainViewModel) {
             }
         }
     }
-    confirm?.let { c ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text(if (c.size == list.size) tr("¿Vaciar la papelera?") else tr("¿Eliminar %1 para siempre?", plural(c.size, "elemento", "elementos"))) },
-            text = { Text(tr("No se puede deshacer.")) },
-            confirmButton = {
-                TextButton(onClick = { vm.purge(c); picked = emptySet(); confirm = null }) { Text(tr("Eliminar"), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text(tr("Cancelar")) } },
-        )
-    }
+    confirm?.let { c -> PurgeDialog(c, all = c.size == list.size, onDismiss = { confirm = null }) { vm.purge(c); picked = emptySet(); confirm = null } }
+}
+
+@Composable
+fun PurgeDialog(items: List<TrashItem>, all: Boolean, onDismiss: () -> Unit, onOk: () -> Unit) {
+    LunaDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                when {
+                    all -> tr("¿Vaciar la papelera?")
+                    items.size == 1 -> tr("¿Eliminar «%1» para siempre?", Paths.name(items[0].originalPath))
+                    else -> tr("¿Eliminar %1 para siempre?", plural(items.size, "elemento", "elementos"))
+                },
+            )
+        },
+        text = { Text(if (all) tr("Se eliminan %1. No se puede deshacer.", plural(items.size, "elemento", "elementos")) else tr("No se puede deshacer.")) },
+        confirmButton = { DialogButton(tr("Eliminar"), danger = true, onClick = onOk) },
+        dismissButton = { CancelButton(onDismiss) },
+    )
 }
 
 /** Ajustes → Claves OpenPGP: public keys to encrypt for, your secret keys to decrypt with. */
@@ -137,6 +146,8 @@ fun KeysScreen(vm: MainViewModel) {
     LaunchedEffect(tick) { keys = withContext(Dispatchers.IO) { runCatching { vm.luna.keyring.keys() }.getOrDefault(emptyList()) } }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importKeys(it) } }
     var deleting by remember { mutableStateOf<KeyInfo?>(null) }
+    val desk = LocalLook.current != null
+    val side = if (desk) 0.dp else 20.dp
     BackScaffold(
         tr("Claves OpenPGP"), vm::back,
         actions = { IconButton(onClick = { pick.launch(arrayOf("*/*")) }) { Icon(Icons.Rounded.Add, tr("Importar claves")) } },
@@ -148,19 +159,20 @@ fun KeysScreen(vm: MainViewModel) {
                         tr("Para abrir lo que te envían a ti, importa tu clave secreta (gpg --armor --export-secret-keys); ") +
                         tr("se guarda dentro de Luna, protegida con su frase."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = side, vertical = 8.dp),
                 )
             }
             if (keys?.isEmpty() == true) item {
-                TextButton(onClick = { pick.launch(arrayOf("*/*")) }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(tr("Importar un archivo de claves…")) }
+                // a button's text has room of its own around it
+                Box(Modifier.padding(start = if (desk) 0.dp else 8.dp)) { DialogButton(tr("Importar un archivo de claves…")) { pick.launch(arrayOf("*/*")) } }
             }
             items(keys.orEmpty(), key = { it.fingerprint }) { k ->
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(start = side, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Key, null, tint = if (k.hasSecret) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     Column(Modifier.weight(1f).padding(start = 16.dp)) {
                         Text(k.userId, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
-                            k.fingerprint.chunked(4).joinToString(" "), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace,
+                            k.fingerprint.chunked(4).joinToString(" "), style = MaterialTheme.typography.bodySmall.mono(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
@@ -179,12 +191,12 @@ fun KeysScreen(vm: MainViewModel) {
         }
     }
     deleting?.let { k ->
-        AlertDialog(
+        LunaDialog(
             onDismissRequest = { deleting = null },
             title = { Text(tr("¿Borrar la clave de %1?", k.userId)) },
             text = { Text(if (k.hasSecret) tr("Es una clave secreta: sin ella no podrás abrir lo cifrado para ti, salvo que la vuelvas a importar.") else tr("Podrás volver a importarla.")) },
-            confirmButton = { TextButton(onClick = { vm.deleteKey(k.fingerprint); deleting = null }) { Text(tr("Borrar"), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("Cancelar")) } },
+            confirmButton = { DialogButton(tr("Borrar"), danger = true) { vm.deleteKey(k.fingerprint); deleting = null } },
+            dismissButton = { CancelButton({ deleting = null }) },
         )
     }
 }

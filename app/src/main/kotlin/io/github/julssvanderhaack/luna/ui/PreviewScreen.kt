@@ -1,6 +1,5 @@
 package io.github.julssvanderhaack.luna.ui
 
-import io.github.julssvanderhaack.luna.tr
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -16,16 +15,19 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -38,6 +40,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
@@ -49,6 +53,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,30 +75,40 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.createBitmap
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.julssvanderhaack.luna.fs.ArchiveItem
 import io.github.julssvanderhaack.luna.fs.Archives
 import io.github.julssvanderhaack.luna.fs.FileEntry
 import io.github.julssvanderhaack.luna.fs.Kind
+import io.github.julssvanderhaack.luna.fs.Syntax
+import io.github.julssvanderhaack.luna.theme.LocalPalette
+import io.github.julssvanderhaack.luna.theme.compose
+import io.github.julssvanderhaack.luna.tr
+import io.github.julssvanderhaack.luna.ui.desk.JetBrainsMono
+import io.github.julssvanderhaack.luna.ui.desk.LocalLook
+import io.github.julssvanderhaack.luna.ui.desk.PLAIN_LETTERS
+import io.github.julssvanderhaack.luna.ui.desk.mono
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.zip.ZipFile
 
 /** What Luna's preview shows, and which of those a tap opens in Luna rather than another app. */
 object Previews {
@@ -171,7 +186,7 @@ fun PreviewScreen(vm: MainViewModel, r: Route.Preview) {
         title = current.name,
         subtitle = listOfNotNull(
             formatSize(current.size).takeIf { it.isNotEmpty() }, formatDate(current.modified),
-            if (files.size > 1) "${pager.currentPage + 1} de ${files.size}" else null,
+            if (files.size > 1) tr("%1 de %2", pager.currentPage + 1, files.size) else null,
         ).joinToString(" · "),
         onBack = vm::back,
         actions = {
@@ -179,26 +194,64 @@ fun PreviewScreen(vm: MainViewModel, r: Route.Preview) {
             IconButton(onClick = { actions.sheet = listOf(current) }) { Icon(Icons.Rounded.MoreVert, tr("Más")) }
         },
     ) { pad ->
-        HorizontalPager(pager, key = { files[it].path }, modifier = Modifier.padding(pad).fillMaxSize()) { page ->
-            val e = files[page]
-            val file by produceState<Result<File?>?>(null, e) { value = runCatching { vm.mediaFile(r.loc, e, Previews.MAX_REMOTE) } }
-            when (val f = file) {
-                null -> Centered { DelayedSpinner() }
-                else -> {
-                    val local = f.getOrNull()
-                    if (local == null) Centered { Text(f.exceptionOrNull()?.message ?: tr("Demasiado grande para la vista previa: ábrelo con otra app"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    else when {
-                        e.kind == Kind.PDF -> PdfPreview(local)
-                        e.kind == Kind.AUDIO -> AudioPreview(vm, e, local, active = page == pager.currentPage)
-                        e.ext in Previews.OFFICE -> OfficePreview(local)
-                        e.kind == Kind.TEXT || e.kind == Kind.CODE -> TextPreview(local, markdown = e.ext in setOf("md", "markdown"))
-                        else -> ArchivePreview(vm, r.loc, e, local)
-                    }
-                }
-            }
-        }
+        HorizontalPager(pager, key = { files[it].path }, modifier = Modifier.padding(pad).fillMaxSize()) { page -> PreviewBody(vm, r.loc, files[page], active = page == pager.currentPage) }
     }
     FileActionsHost(vm, r.loc, actions, siblings = files)
+}
+
+/** What [e] has inside; [active]: it's the one on screen, not one beside it waiting. */
+@Composable
+fun PreviewBody(vm: MainViewModel, loc: Loc, e: FileEntry, active: Boolean) {
+    val context = LocalContext.current
+    if (ImageViewer.canShow(e)) return ZoomableImage(vm, loc, e, active, onTap = {}, onZoomed = {}) { vm.localFiles(loc, listOf(e)) { Opener.open(context, it.first(), chooser = true) } }
+    val file by produceState<Result<File?>?>(null, e) { value = runCatching { vm.mediaFile(loc, e, Previews.MAX_REMOTE) } }
+    val f = file ?: return Centered { DelayedSpinner() }
+    val local = f.getOrNull() ?: return Centered { Text(f.exceptionOrNull()?.message ?: tr("Demasiado grande para la vista previa: ábrelo con otra app"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    when {
+        e.kind == Kind.PDF -> PdfPreview(local)
+        e.kind == Kind.AUDIO -> AudioPreview(vm, e, local, active)
+        e.ext in Previews.OFFICE -> OfficePreview(local)
+        e.kind == Kind.TEXT || e.kind == Kind.CODE -> TextPreview(local, markdown = e.ext in setOf("md", "markdown"))
+        else -> ArchivePreview(vm, loc, e, local)
+    }
+}
+
+/** The colours of code, from the theme. */
+@Composable
+private fun codeColors(): Map<Syntax.Paint, SpanStyle> {
+    val p = LocalPalette.current
+    return remember(p) {
+        mapOf(Syntax.Paint.WORD to p.magenta, Syntax.Paint.CALL to p.blue, Syntax.Paint.STRING to p.green, Syntax.Paint.NUMBER to p.yellow, Syntax.Paint.COMMENT to p.foregroundDim).mapValues { SpanStyle(color = it.value.compose()) }
+    }
+}
+
+/** The first [max] bytes; InputStream.readNBytes(int) only exists since Android 13. */
+private fun File.first(max: Int): ByteArray = inputStream().use { s ->
+    val out = ByteArrayOutputStream()
+    val b = ByteArray(1 shl 16)
+    while (out.size() < max) {
+        val n = s.read(b, 0, minOf(b.size, max - out.size()))
+        if (n < 0) break
+        out.write(b, 0, n)
+    }
+    out.toByteArray()
+}
+
+/** The lines of [text]. One that goes on and on (a minified JSON) is cut in pieces: laid out whole, it would freeze the screen. */
+internal fun pieces(text: String, most: Int = 2_000): List<String> = buildList {
+    for (l in text.lineSequence()) {
+        var from = 0
+        while (l.length - from > most) {
+            // where something ends, if there's such a place near, and never through the middle of an emoji
+            var to = from + most
+            while (to > from + most / 2 && l[to - 1] !in " ,;}>") to--
+            if (to == from + most / 2) to = from + most
+            if (l[to - 1].isHighSurrogate()) to--
+            add(l.substring(from, to))
+            from = to
+        }
+        add(l.substring(from))
+    }
 }
 
 @Composable
@@ -207,8 +260,7 @@ private fun TextPreview(f: File, markdown: Boolean) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val max = 2_000_000
-                val bytes = f.inputStream().use { it.readNBytes(max) }
-                bytes.decodeToString() + if (f.length() > max) tr("\n\n… (%1 más: ábrelo con otra app para verlo entero)", formatSize(f.length() - max)) else ""
+                f.first(max).decodeToString() + if (f.length() > max) tr("\n\n… (%1 más: ábrelo con otra app para verlo entero)", formatSize(f.length() - max)) else ""
             }.getOrElse { it.message ?: tr("No se puede leer") }
         }
     }
@@ -222,11 +274,20 @@ private fun TextPreview(f: File, markdown: Boolean) {
         }
     } else {
         // one item per line: a long log scrolls without laying out all of it
-        val lines = remember(t) { t.lines() }
+        val lines = remember(t) { pieces(t) }
+        val spans by produceState<List<List<Syntax.Span>>?>(null, lines) { value = withContext(Dispatchers.Default) { Syntax.of(f.name)?.let { Syntax.paint(lines, it) } } }
+        val colors = codeColors()
         SelectionContainer {
             LazyColumn(contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 96.dp), modifier = Modifier.fillMaxSize()) {
                 items(lines.size) { i ->
-                    Text(lines[i].ifEmpty { " " }, fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 18.sp)
+                    val s = lines[i]
+                    Text(
+                        if (s.isEmpty()) AnnotatedString(" ") else buildAnnotatedString {
+                            append(s)
+                            spans?.getOrNull(i)?.forEach { addStyle(colors.getValue(it.paint), it.from, it.to) }
+                        },
+                        fontSize = 13.sp, lineHeight = 19.sp, style = LocalTextStyle.current.mono(),
+                    )
                 }
             }
         }
@@ -243,6 +304,10 @@ object Markdown {
         data class Code(val text: String) : Block
         data object Rule : Block
     }
+
+    /** The markers of tasks, which are drawn. */
+    const val TODO = "[ ]"
+    const val DONE = "[x]"
 
     fun parse(src: String): List<Block> {
         val out = ArrayList<Block>()
@@ -278,7 +343,7 @@ object Markdown {
                     flush()
                     val depth = (line.length - line.trimStart().length) / 2
                     val task = Regex("^[-*+]\\s+\\[([ xX])]\\s+").find(t)
-                    if (task != null) out += Block.Item(if (task.groupValues[1].isBlank()) "☐" else "☑", t.substring(task.range.last + 1), depth)
+                    if (task != null) out += Block.Item(if (task.groupValues[1].isBlank()) TODO else DONE, t.substring(task.range.last + 1), depth)
                     else out += Block.Item("•", t.replaceFirst(Regex("^[-*+]\\s+"), ""), depth)
                 }
                 Regex("^\\d+[.)]\\s+").containsMatchIn(t) -> {
@@ -321,7 +386,15 @@ object Markdown {
                 }
                 rest.startsWith("`") -> Regex("^`([^`]+)`").find(rest)?.also { withStyle(code) { append(it.groupValues[1]) } }
                 rest.startsWith("![") -> Regex("^!\\[([^]]*)]\\([^)]*\\)").find(rest)?.also { withStyle(link) { append("🖼 " + it.groupValues[1]) } }
-                rest.startsWith("[") -> Regex("^\\[([^]]+)]\\(([^)]*)\\)").find(rest)?.also { withStyle(link) { append(it.groupValues[1]) } }
+                rest.startsWith("[") -> Regex("^\\[([^]]+)]\\(([^)]*)\\)").find(rest)?.also { l ->
+                    val url = l.groupValues[2].substringBefore(' ')
+                    // the ones to other files have nowhere to go from here
+                    if (url.startsWith("http://") || url.startsWith("https://")) withLink(LinkAnnotation.Url(url, TextLinkStyles(link))) { append(l.groupValues[1]) }
+                    else withStyle(link) { append(l.groupValues[1]) }
+                }
+                rest.startsWith("~~") -> Regex("^~~(.+?)~~").find(rest)?.also { withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(inline(it.groupValues[1], code, link)) } }
+                // bare addresses
+                rest.startsWith("http") -> Regex("^https?://[^\\s<>)]+[^\\s<>).,;:]").find(rest)?.also { withLink(LinkAnnotation.Url(it.value, TextLinkStyles(link))) { append(it.value) } }
                 rest.startsWith("*") || rest.startsWith("_") -> Regex("^([*_])(\\S.*?)\\1(?![*_\\w])").find(rest)?.also {
                     withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(inline(it.groupValues[2], code, link)) }
                 }
@@ -334,27 +407,35 @@ object Markdown {
 
 @Composable
 private fun MarkdownBlock(b: Markdown.Block) {
-    val code = SpanStyle(fontFamily = FontFamily.Monospace, background = MaterialTheme.colorScheme.surfaceContainerHigh)
+    val code = SpanStyle(fontFamily = JetBrainsMono, fontFeatureSettings = PLAIN_LETTERS, background = MaterialTheme.colorScheme.surfaceContainerHigh)
     val link = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
     val ty = MaterialTheme.typography
+    val desk = LocalLook.current != null
     when (b) {
-        is Markdown.Block.Heading -> Text(
-            Markdown.inline(b.text, code, link),
-            style = when (b.level) { 1 -> ty.headlineSmall; 2 -> ty.titleLarge; 3 -> ty.titleMedium; else -> ty.titleSmall },
-            fontWeight = FontWeight.SemiBold, color = if (b.level <= 2) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(top = if (b.level <= 2) 16.dp else 10.dp, bottom = 4.dp),
-        )
+        is Markdown.Block.Heading -> Column(Modifier.padding(top = if (b.level <= 2) 16.dp else 10.dp, bottom = 4.dp)) {
+            Text(
+                Markdown.inline(b.text, code, link),
+                style = when (b.level) { 1 -> ty.headlineSmall; 2 -> ty.titleLarge; 3 -> ty.titleMedium; else -> ty.titleSmall },
+                fontWeight = FontWeight.SemiBold, color = if (b.level <= 2 && !desk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+            // underlined, as desktop Luna shows them
+            if (b.level <= 2 && desk) HorizontalDivider(Modifier.padding(top = 5.dp, bottom = 3.dp))
+        }
         is Markdown.Block.Para -> Text(Markdown.inline(b.text, code, link), style = ty.bodyLarge, modifier = Modifier.padding(vertical = 4.dp))
         is Markdown.Block.Item -> Row(Modifier.padding(start = (8 + 16 * b.depth).dp, top = 2.dp, bottom = 2.dp)) {
-            Text(b.marker, style = ty.bodyLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp))
+            val color = if (desk) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+            if (b.marker == Markdown.TODO || b.marker == Markdown.DONE) Icon(
+                if (b.marker == Markdown.DONE) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank, null, Modifier.padding(top = 1.dp, end = 6.dp).size(18.dp),
+                tint = if (b.marker == Markdown.DONE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            ) else Text(b.marker, style = ty.bodyLarge, color = color, modifier = Modifier.padding(end = 8.dp))
             Text(Markdown.inline(b.text, code, link), style = ty.bodyLarge)
         }
-        is Markdown.Block.Quote -> Row(Modifier.padding(vertical = 4.dp)) {
-            Box(Modifier.size(width = 3.dp, height = 22.dp).background(MaterialTheme.colorScheme.primary))
+        is Markdown.Block.Quote -> Row(Modifier.padding(vertical = 4.dp).height(IntrinsicSize.Min)) {
+            Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
             Text(Markdown.inline(b.text, code, link), style = ty.bodyLarge, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 10.dp))
         }
         is Markdown.Block.Code -> Text(
-            b.text, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
+            b.text, style = LocalTextStyle.current.mono(), fontSize = 13.sp,
             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(8.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh).horizontalScroll(rememberScrollState()).padding(12.dp),
         )
@@ -446,7 +527,7 @@ private fun ArchivePreview(vm: MainViewModel, loc: Loc, e: FileEntry, f: File) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(total, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Button(onClick = { vm.extract(loc.at(e.parent), e) }) {
+            Button(onClick = { vm.extract(loc.at(e.parent), listOf(e)) }) {
                 Icon(Icons.Rounded.Unarchive, null, modifier = Modifier.size(18.dp))
                 Text(tr("Extraer todo"), modifier = Modifier.padding(start = 6.dp))
             }

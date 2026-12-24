@@ -19,21 +19,25 @@ import android.provider.Settings
 import io.github.julssvanderhaack.luna.LunaApp
 import io.github.julssvanderhaack.luna.MainActivity
 import io.github.julssvanderhaack.luna.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.apache.sshd.common.config.keys.KeyUtils
 import org.apache.sshd.common.session.Session
-import org.apache.sshd.common.session.SessionListener
 import org.apache.sshd.server.SshServer
 import java.io.File
+import java.io.IOException
+import java.net.BindException
 import java.net.Inet4Address
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
-import java.util.concurrent.atomic.AtomicInteger
 
 data class ServerState(
     val running: Boolean = false,
@@ -44,7 +48,12 @@ data class ServerState(
     val fingerprint: String = "",
     val clients: Int = 0,
     val error: String? = null,
+    /** The last ones that have come, got in or not; the newest first. */
+    val visits: List<Visit> = emptyList(),
 )
+
+/** Somebody who has come to the server, and how it's gone so far. */
+data class Visit(val time: Long, val who: String, val knock: Knock, val detail: String? = null)
 
 /**
  * The phone as an SFTP server, so the PC can open it in Nautilus or desktop
@@ -57,7 +66,8 @@ class SftpServerService : Service() {
     private var wifiLock: WifiManager.WifiLock? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var announcement: NsdManager.RegistrationListener? = null
-    private val clients = AtomicInteger()
+    /** In the order they came. */
+    private val visits = LinkedHashMap<Session, Visit>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -75,27 +85,49 @@ class SftpServerService : Service() {
         _state.value = ServerState(starting = true)
         val cfg = (application as LunaApp).settings.serverConfig()
         try {
-            val sshd = buildSshServer(cfg, File(filesDir, "host_key"), object : SessionListener {
-                override fun sessionCreated(session: Session) = update(clients.incrementAndGet())
-                override fun sessionClosed(session: Session) = update(clients.decrementAndGet())
-            })
+            val sshd = buildSshServer(cfg, File(filesDir, "host_key"), ::knock)
+            // without one it would start all the same, and turn everybody away
+            val key = sshd.keyPairProvider.loadKeys(null).firstOrNull()?.public ?: throw IOException(tr("no se ha podido crear su clave"))
             sshd.start()
             server = sshd
-            val fp = sshd.keyPairProvider.loadKeys(null).firstOrNull()?.public?.let { KeyUtils.getFingerPrint(it) }.orEmpty()
+            val fp = KeyUtils.getFingerPrint(key)
             holdLocks()
             announce(cfg.port, cfg.user)
+            _state.update {
+                it.copy(starting = false, running = true, port = cfg.port, user = cfg.user, addresses = addresses(), fingerprint = fp)
+            }
+            tell()
+            // the address changes with the network the phone is in, and nothing tells when that's its own hotspot
+            scope.launch {
+                while (true) {
+                    delay(5_000)
+                    val now = addresses()
+                    if (now == _state.value.addresses) continue
+                    _state.update { it.copy(addresses = now) }
+                    tell()
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // not only exceptions: something missing in a library is an Error, and it's better read than guessed
+            val taken = generateSequence(e) { it.cause }.any { it is BindException }
             _state.value = ServerState(
-                running = true, port = cfg.port, user = cfg.user, addresses = addresses(), fingerprint = fp,
+                error = if (taken) tr("el puerto %1 ya está en uso. Si hay otra Luna con su servidor encendido, detenlo allí, o cambia aquí el puerto", cfg.port)
+                else e.message ?: e.javaClass.simpleName,
             )
-            notify(tr("sftp://%1:%2 · toca para ver los datos", _state.value.addresses.firstOrNull() ?: "?", cfg.port))
-        } catch (e: Exception) {
-            _state.value = ServerState(error = e.message ?: e.javaClass.simpleName)
             stopSelf()
         }
     }
 
-    private fun update(n: Int) {
-        _state.value = _state.value.copy(clients = n.coerceAtLeast(0))
+    /** Each one is a line in the server's screen, which changes as things happen to it. */
+    private fun knock(session: Session, what: Knock, detail: String?) = synchronized(visits) {
+        val before = visits[session]
+        val who = before?.who ?: (session.ioSession?.remoteAddress as? InetSocketAddress)?.address?.hostAddress ?: "?"
+        visits[session] = Visit(before?.time ?: System.currentTimeMillis(), who, what, detail)
+        if (visits.size > 30) visits.keys.firstOrNull { visits[it]?.knock != Knock.IN }?.let(visits::remove)
+        val all = visits.values.toList().asReversed()
+        _state.update { s -> s.copy(clients = all.count { it.knock == Knock.IN }, visits = all.take(6)) }
     }
 
     @Suppress("DEPRECATION")
@@ -168,7 +200,10 @@ class SftpServerService : Service() {
             .build()
     }
 
-    private fun notify(text: String) {
+    /** The notification says where the phone is to be found. */
+    private fun tell() {
+        val s = _state.value.takeIf { it.running } ?: return
+        val text = tr("sftp://%1:%2 · toca para ver los datos", s.addresses.firstOrNull() ?: "?", s.port)
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
     }
 
@@ -183,6 +218,11 @@ class SftpServerService : Service() {
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, SftpServerService::class.java))
+        }
+
+        /** It isn't even started, for [why]. */
+        fun refuse(why: String) {
+            _state.value = ServerState(error = why)
         }
 
         fun stop(context: Context) {

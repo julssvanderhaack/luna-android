@@ -30,6 +30,43 @@ interface Vfs {
     fun openWrite(path: String): OutputStream
     fun setModified(path: String, millis: Long) {}
 
+    /** False once a server has hung up. */
+    val isOpen: Boolean get() = true
+
+    /** "Foto.jpg" and "foto.jpg" are the same file here (the phone's shared storage, pendrives, Windows). */
+    val ignoresCase: Boolean get() = false
+
+    /** [path] with its links followed. */
+    fun realPath(path: String): String = path
+
+    /** Puts the file [from] in the place of the file [to] in one step, if this file system can: either the old one is there or the new one. */
+    fun replace(from: String, to: String): Boolean = false
+
+    /** Bytes free where [dir] is, or null if there's no telling. */
+    fun free(dir: String): Long? = null
+
+    /** The biggest file that fits where [dir] is, whatever the free space (FAT32: 4 GB). */
+    fun maxFile(dir: String): Long = Long.MAX_VALUE
+
+    /** Makes sure what was written to [path] has reached the drive, for when the original is about to go. */
+    fun sync(path: String) {}
+
+    /**
+     * True when both paths are one and the same thing: written the same, through a link, or
+     * with other capitals where that makes no difference.
+     */
+    fun same(a: String, b: String): Boolean {
+        if (a == b) return true
+        val ra = realPath(a).trimEnd('/')
+        val rb = realPath(b).trimEnd('/')
+        if (ra == rb) return true
+        if (!ignoresCase || !ra.equals(rb, ignoreCase = true)) return false
+        if (Paths.name(ra) == Paths.name(rb)) return same(Paths.parent(ra), Paths.parent(rb))
+        // a pendrive in some Linux format does tell them apart: then the folder has both
+        val names = runCatching { list(Paths.parent(rb)).map { it.name }.toSet() }.getOrDefault(emptySet())
+        return !(Paths.name(ra) in names && Paths.name(rb) in names)
+    }
+
     /** Owner, group and rwx bits, when the file system has them. */
     fun permissions(path: String): Perms? = null
     fun chmod(path: String, mode: Int): Unit = throw IOException(tr("Aquí no se pueden cambiar los permisos"))
@@ -52,6 +89,7 @@ data class Perms(val mode: Int, val owner: String, val group: String, val canCha
 
 object LocalVfs : Vfs {
     override val id = "local"
+    override val ignoresCase get() = true
 
     /** One lstat per file (plus a stat for links) instead of the five calls java.io.File makes. */
     fun entry(f: File): FileEntry {
@@ -96,6 +134,31 @@ object LocalVfs : Vfs {
     }
 
     override fun move(from: String, to: String) = File(from).renameTo(File(to))
+
+    override fun realPath(path: String): String = runCatching { File(path).canonicalPath }.getOrDefault(path)
+
+    // rename(2) puts one file over another in one go
+    override fun replace(from: String, to: String) = File(from).renameTo(File(to))
+
+    override fun free(dir: String): Long? = File(dir).usableSpace.takeIf { it > 0 }
+
+    /** A pendrive or a card: /storage/1234-ABCD. */
+    private fun removable(path: String): String? =
+        path.takeIf { it.startsWith("/storage/") }?.removePrefix("/storage/")?.substringBefore('/')?.takeIf { it.isNotEmpty() && it != "emulated" && it != "self" }
+
+    override fun maxFile(dir: String): Long {
+        val id = removable(dir) ?: return Long.MAX_VALUE
+        // "/dev/block/vold/public:8,1 /mnt/media_rw/1234-ABCD vfat rw,…"
+        val fat = runCatching {
+            File("/proc/mounts").useLines { lines -> lines.map { it.split(' ') }.any { it.size > 2 && it[1].endsWith("/$id") && it[2] == "vfat" } }
+        }.getOrDefault(false)
+        return if (fat) 0xFFFFFFFFL else Long.MAX_VALUE
+    }
+
+    override fun sync(path: String) {
+        // only what can be pulled out: the phone's own storage looks after itself
+        if (removable(path) != null) java.io.RandomAccessFile(path, "rw").use { it.fd.sync() }
+    }
 
     override fun deleteOne(path: String, isDir: Boolean) {
         val f = File(path)

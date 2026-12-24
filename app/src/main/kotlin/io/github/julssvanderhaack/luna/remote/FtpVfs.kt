@@ -144,9 +144,10 @@ class FtpVfs private constructor(override val server: Server, private val passwo
         return object : FilterOutputStream(s) {
             override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
             override fun close() {
-                runCatching { super.close() }
+                val sent = runCatching { super.close() }
                 val ok = runCatching { c.completePendingCommand() }.getOrDefault(false)
                 quit(c)
+                sent.getOrThrow()
                 if (!ok) throw IOException(tr("El servidor FTP no ha confirmado el archivo"))
             }
         }

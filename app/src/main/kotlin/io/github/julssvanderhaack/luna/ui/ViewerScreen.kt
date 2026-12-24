@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
@@ -163,7 +164,7 @@ fun ViewerScreen(vm: MainViewModel, r: Route.Viewer) {
                 Column(Modifier.weight(1f)) {
                     Text(current.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                     if (images.size > 1) Text(
-                        "${pager.currentPage + 1} de ${images.size}", color = Color.White.copy(alpha = 0.7f),
+                        tr("%1 de %2", pager.currentPage + 1, images.size), color = Color.White.copy(alpha = 0.7f),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -187,8 +188,9 @@ fun ViewerScreen(vm: MainViewModel, r: Route.Viewer) {
     FileActionsHost(vm, r.loc, actions)
 }
 
+/** A picture that fits, and then as big as you like: with two fingers, with two taps or with the wheel. */
 @Composable
-private fun ZoomableImage(
+internal fun ZoomableImage(
     vm: MainViewModel,
     loc: Loc,
     e: FileEntry,
@@ -236,6 +238,21 @@ private fun ZoomableImage(
     Box(
         Modifier.fillMaxSize()
             .onSizeChanged { box = it }
+            .pointerInput(e.path) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type != PointerEventType.Scroll) continue
+                        val c = event.changes[0]
+                        // what's under the pointer stays there
+                        val s = (scale * if (c.scrollDelta.y < 0) 1.2f else 1 / 1.2f).coerceIn(1f, 8f)
+                        val at = c.position - Offset(size.width / 2f, size.height / 2f)
+                        offset = clamp(at - (at - offset) / scale * s, s)
+                        scale = s
+                        c.consume()
+                    }
+                }
+            }
             .pointerInput(e.path) {
                 detectTapGestures(
                     onTap = { onTap() },

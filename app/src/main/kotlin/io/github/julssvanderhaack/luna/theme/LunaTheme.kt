@@ -27,7 +27,8 @@ fun ResolvedPalette.colorScheme(): ColorScheme {
         onPrimary = onAccent.compose(),
         primaryContainer = background.mix(accent, 0.28).compose(),
         onPrimaryContainer = foreground.compose(),
-        inversePrimary = accent.compose(),
+        // «Deshacer», which goes on the opposite colour
+        inversePrimary = legibleOn(foreground, accent, background).compose(),
         secondary = accent.mix(foreground, 0.35).compose(),
         onSecondary = readableOn(accent.mix(foreground, 0.35), background, foreground).compose(),
         secondaryContainer = selection.compose(),

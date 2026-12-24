@@ -1,6 +1,5 @@
 package io.github.julssvanderhaack.luna.ui
 
-import io.github.julssvanderhaack.luna.tr
 import android.app.Application
 import android.media.MediaScannerConnection
 import android.net.Uri
@@ -14,47 +13,66 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.julssvanderhaack.luna.Finished
 import io.github.julssvanderhaack.luna.LunaApp
-import io.github.julssvanderhaack.luna.fs.Answer
+import io.github.julssvanderhaack.luna.OperationsService
 import io.github.julssvanderhaack.luna.fs.ArchiveFormat
 import io.github.julssvanderhaack.luna.fs.Archives
 import io.github.julssvanderhaack.luna.fs.Category
-import io.github.julssvanderhaack.luna.fs.Conflict
+import io.github.julssvanderhaack.luna.fs.Compare
 import io.github.julssvanderhaack.luna.fs.ContentSearch
 import io.github.julssvanderhaack.luna.fs.FileEntry
 import io.github.julssvanderhaack.luna.fs.FileOps
+import io.github.julssvanderhaack.luna.fs.GroupBy
+import io.github.julssvanderhaack.luna.fs.Hit
 import io.github.julssvanderhaack.luna.fs.ImageFormat
 import io.github.julssvanderhaack.luna.fs.Images
 import io.github.julssvanderhaack.luna.fs.Kind
+import io.github.julssvanderhaack.luna.fs.Labels
 import io.github.julssvanderhaack.luna.fs.LocalVfs
 import io.github.julssvanderhaack.luna.fs.MediaQueries
 import io.github.julssvanderhaack.luna.fs.NeedsException
 import io.github.julssvanderhaack.luna.fs.Paths
 import io.github.julssvanderhaack.luna.fs.Perms
 import io.github.julssvanderhaack.luna.fs.Pgp
-import io.github.julssvanderhaack.luna.fs.Progress
 import io.github.julssvanderhaack.luna.fs.SearchFilter
+import io.github.julssvanderhaack.luna.fs.SortBy
 import io.github.julssvanderhaack.luna.fs.SortOrder
+import io.github.julssvanderhaack.luna.fs.Tag
 import io.github.julssvanderhaack.luna.fs.Tally
+import io.github.julssvanderhaack.luna.fs.TextPattern
 import io.github.julssvanderhaack.luna.fs.Trash
 import io.github.julssvanderhaack.luna.fs.TrashItem
+import io.github.julssvanderhaack.luna.fs.Undo
+import io.github.julssvanderhaack.luna.fs.Undoer
 import io.github.julssvanderhaack.luna.fs.Vfs
 import io.github.julssvanderhaack.luna.fs.Visits
 import io.github.julssvanderhaack.luna.fs.WrongPasswordException
-import io.github.julssvanderhaack.luna.fs.fold
+import io.github.julssvanderhaack.luna.fs.dirSize
+import io.github.julssvanderhaack.luna.fs.followed
+import io.github.julssvanderhaack.luna.fs.reason
 import io.github.julssvanderhaack.luna.fs.sortEntries
+import io.github.julssvanderhaack.luna.fs.temporary
+import io.github.julssvanderhaack.luna.fs.what
 import io.github.julssvanderhaack.luna.remote.Found
 import io.github.julssvanderhaack.luna.remote.Server
 import io.github.julssvanderhaack.luna.settings.AppSettings
+import io.github.julssvanderhaack.luna.settings.DeskSettings
+import io.github.julssvanderhaack.luna.settings.IconStyle
 import io.github.julssvanderhaack.luna.settings.ServerConfig
 import io.github.julssvanderhaack.luna.settings.ViewMode
 import io.github.julssvanderhaack.luna.theme.Palette
 import io.github.julssvanderhaack.luna.theme.ResolvedPalette
+import io.github.julssvanderhaack.luna.tr
+import io.github.julssvanderhaack.luna.ui.desk.Pane
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,97 +80,13 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-
-/** Where a file list comes from. */
-sealed interface Loc {
-    data class Local(val path: String) : Loc
-    /** An empty [path] means the server's start folder, resolved on connect. */
-    data class Remote(val serverId: String, val path: String = "") : Loc
-    data class Media(val category: Category) : Loc
-}
-
-val Loc.path get() = when (this) {
-    is Loc.Local -> path
-    is Loc.Remote -> path
-    is Loc.Media -> ""
-}
-
-/** The form favourites are stored in. */
-val Loc.key get() = when (this) {
-    is Loc.Local -> path
-    is Loc.Remote -> "sftp:$serverId:$path"
-    is Loc.Media -> "media:${category.name}"
-}
-
-fun locFromKey(key: String): Loc? = when {
-    key.startsWith("sftp:") -> key.removePrefix("sftp:").split(':', limit = 2).takeIf { it.size == 2 }?.let { Loc.Remote(it[0], it[1]) }
-    key.startsWith("media:") -> runCatching { Loc.Media(Category.valueOf(key.removePrefix("media:"))) }.getOrNull()
-    else -> Loc.Local(key)
-}
-
-sealed interface Route {
-    data object Home : Route
-    data class Browse(val loc: Loc) : Route
-    data object PhoneServer : Route
-    /** Null = a new server, filled in from [found] when it came from the network. */
-    data class EditServer(val id: String?, val found: Found? = null) : Route
-    data object Settings : Route
-    data object Themes : Route
-    data class ThemeEditor(val base: String, val editing: Boolean) : Route
-    data object Trash : Route
-    data object Keys : Route
-    data class Usage(val loc: Loc) : Route
-
-    /**
-     * Luna's own photo viewer over [images], starting at [start]. Not a data class:
-     * the back stack keys screens by toString, and a whole folder in there would be slow.
-     */
-    class Viewer(val loc: Loc, val images: List<FileEntry>, val start: Int) : Route {
-        override fun toString() = "Viewer(${loc.key}|${images.getOrNull(start)?.path})"
-    }
-
-    /** Space-bar preview of desktop Luna: text, Markdown, PDF, archives, Office, songs; swipes through [files]. */
-    class Preview(val loc: Loc, val files: List<FileEntry>, val start: Int) : Route {
-        override fun toString() = "Preview(${loc.key}|${files.getOrNull(start)?.path})"
-    }
-}
-
-/** Copied or cut files waiting for "Pegar". [vfsId] says which file system they're on. */
-data class Clip(val vfsId: String, val entries: List<FileEntry>, val cut: Boolean)
-
-/** A snackbar line, optionally with a button ("Deshacer"). */
-data class Message(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null)
-
-/** A paste waiting for the user to say what to do with a name that's taken. */
-class PendingConflict(val conflict: Conflict, val answer: CompletableDeferred<Answer>)
-
-/** Something that can be undone (and then redone), like desktop Luna's Ctrl+Z. */
-sealed interface Undo {
-    val label: String
-
-    /** Renames and moves: each first → second. Undoing moves them back. */
-    data class Moved(override val label: String, val srcVfs: String, val dstVfs: String, val pairs: List<Pair<String, String>>) : Undo
-
-    /** Copies: undoing deletes [created]; redoing copies [entries] into [dir] again. */
-    data class Copied(override val label: String, val srcVfs: String, val entries: List<FileEntry>, val dstVfs: String, val dir: String, val created: List<String>) : Undo
-
-    data class Trashed(override val label: String, val items: List<TrashItem>) : Undo
-
-    enum class Made { FOLDER, FILE, ARCHIVE, EXTRACTED }
-
-    /** A new folder, file, archive or extraction; only empty folders and files can be made again. */
-    data class Created(override val label: String, val vfs: String, val path: String, val isDir: Boolean, val made: Made) : Undo
-}
-
-/** One tab: its own history of screens. */
-class Tab(val id: Int) {
-    val stack: SnapshotStateList<Route> = mutableStateListOf(Route.Home)
-}
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 
 /** The usual top-level folders of an Android root file system. */
 private val ROOT_DIRS = listOf(
@@ -166,15 +100,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val themes = luna.themes
     private val store = luna.settings
 
-    val settings: StateFlow<AppSettings> = store.flow.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    /** Read before anything is drawn (they're a few lines in a file): the first frame has the right colours and, in DeX, the right view. */
+    private val atStart = runBlocking { withTimeoutOrNull(1_000) { store.flow.first() } } ?: AppSettings()
+    val settings: StateFlow<AppSettings> = store.flow.stateIn(viewModelScope, SharingStarted.Eagerly, atStart)
+    private val paletteAtStart = (themes.one(atStart.theme) ?: themes.one(AppSettings.DEFAULT_THEME) ?: Palette("default", emptyMap())).resolve()
     val palette: StateFlow<ResolvedPalette> = combine(themes.themes, settings) { list, s ->
-        (list.firstOrNull { it.name == s.theme } ?: list.firstOrNull { it.name == AppSettings.DEFAULT_THEME }
-            ?: Palette("default", emptyMap())).resolve()
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, Palette("default", emptyMap()).resolve())
+        if (list.isEmpty()) paletteAtStart else (list.firstOrNull { it.name == s.theme } ?: list.firstOrNull { it.name == AppSettings.DEFAULT_THEME } ?: Palette("default", emptyMap())).resolve()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, paletteAtStart)
 
     val volumes = luna.volumes.list
     val servers = luna.servers.servers
     val found = luna.discovery.found
+    val labels = luna.labels.labels
+    val operations = luna.operations
+    val sizes = luna.sizes.sizes
+
+    /** Bumped after anything that changes files, so open lists reload. */
+    val tick get() = operations.changes
 
     // ---- tabs ----
 
@@ -185,48 +127,266 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val tab get() = tabs[tabIndex.coerceIn(0, tabs.lastIndex)]
     val stack get() = tab.stack
 
-    fun newTab(start: Route? = null) {
+    /** In desktop mode: the folder with the keyboard. */
+    val pane get() = tab.pane
+
+    /** Closed tabs and where they were, the last one at the end. */
+    private val closed = mutableStateListOf<Pair<Int, TabState>>()
+    val canReopen get() = closed.isNotEmpty()
+
+    var workspaces by mutableStateOf(emptyList<Workspace>())
+        private set
+
+    /** The name of the one that's open, if any. */
+    var workspace by mutableStateOf<String?>(null)
+        private set
+
+    /** On a big screen: desktop Luna's interface instead of the phone's. */
+    var desk by mutableStateOf(false)
+        private set
+
+    /**
+     * Changes between the phone's interface and the desktop's, as when the phone is plugged
+     * into a screen: every tab stays in the folder it was in.
+     */
+    fun useDesk(on: Boolean) {
+        if (on == desk) return
         clearSelection()
+        for (t in tabs) {
+            if (on) {
+                val here = when (val r = t.stack.lastOrNull { it is Route.Browse || it == Route.Trash }) {
+                    is Route.Browse -> r.loc
+                    Route.Trash -> Loc.Bin
+                    else -> Loc.Computer
+                }
+                t.enterDesk(here, settings.value.desk.view)
+            } else t.leaveDesk()
+        }
+        desk = on
+        remember()
+    }
+
+    /** Pinned ones always go first, in their order. */
+    private fun arrange(shown: Tab) {
+        val sorted = tabs.sortedBy { !it.pinned }
+        if (sorted != tabs.toList()) {
+            tabs.clear()
+            tabs.addAll(sorted)
+        }
+        tabIndex = tabs.indexOf(shown).coerceAtLeast(0)
+        remember()
+    }
+
+    /** In desktop mode it starts where you are; [behind]: it's there, and you stay where you were. */
+    fun newTab(start: Route? = null, behind: Boolean = false) {
+        if (!behind) clearSelection()
         val t = Tab(nextTab++)
-        if (start != null) t.stack.add(start)
+        if (desk) t.enterDesk((start as? Route.Browse)?.loc ?: pane.loc, pane.view)
+        else if (start != null) t.stack.add(start)
         tabs.add(t)
-        tabIndex = tabs.lastIndex
+        if (!behind) tabIndex = tabs.lastIndex
+        remember()
     }
 
     fun switchTab(i: Int) {
         clearSelection()
         tabIndex = i.coerceIn(0, tabs.lastIndex)
+        remember()
     }
+
+    /** The next one ([by] 1) or the one before (-1), going round. */
+    fun stepTab(by: Int) = switchTab((tabIndex + by).mod(tabs.size))
 
     fun closeTab(i: Int) {
-        if (tabs.size == 1) return
+        val t = tabs.getOrNull(i) ?: return
+        if (t.pinned) {
+            say(tr("La pestaña está fijada: suéltala para cerrarla"))
+            return
+        }
         clearSelection()
+        // the last one doesn't close: it goes back to the start
+        if (tabs.size == 1) {
+            if (desk) t.pane.go(Loc.Computer) else home()
+            return
+        }
+        closed.add(i to t.state())
+        if (closed.size > 20) closed.removeAt(0)
         tabs.removeAt(i)
-        if (tabIndex >= i) tabIndex = (tabIndex - 1).coerceAtLeast(0)
+        if (tabIndex >= i) tabIndex = (tabIndex - if (tabIndex > i || tabIndex > tabs.lastIndex) 1 else 0).coerceIn(tabs.indices)
+        remember()
     }
 
-    /** Bumped after anything that changes files, so open lists reload. */
-    private val _tick = MutableStateFlow(0)
-    val tick: StateFlow<Int> = _tick
+    /** All but [i] and the pinned ones. */
+    fun closeOthers(i: Int) {
+        val keep = tabs.getOrNull(i) ?: return
+        clearSelection()
+        tabs.withIndex().filter { (_, t) -> t !== keep && !t.pinned }.forEach { (at, t) -> closed.add(at to t.state()) }
+        while (closed.size > 20) closed.removeAt(0)
+        tabs.removeAll { it !== keep && !it.pinned }
+        tabIndex = tabs.indexOf(keep)
+        remember()
+    }
+
+    fun reopenTab() {
+        val (at, state) = closed.removeLastOrNull() ?: return
+        clearSelection()
+        val t = build(state.copy(id = nextTab++))
+        tabs.add(at.coerceIn(0, tabs.size), t)
+        arrange(t)
+    }
+
+    fun pinTab(i: Int) {
+        val t = tabs.getOrNull(i) ?: return
+        val shown = tab
+        t.pinned = !t.pinned
+        arrange(shown)
+    }
+
+    /** Drags a tab to another place; pinned ones don't mix with the rest. */
+    fun moveTab(from: Int, to: Int) {
+        val t = tabs.getOrNull(from) ?: return
+        val shown = tab
+        val pinned = tabs.count { it.pinned && it !== t }
+        val at = if (t.pinned) to.coerceIn(0, pinned) else to.coerceIn(pinned, tabs.lastIndex)
+        if (at == from) return
+        tabs.removeAt(from)
+        tabs.add(at, t)
+        tabIndex = tabs.indexOf(shown)
+        remember()
+    }
+
+    // ---- sessions and workspaces ----
+
+    private fun build(s: TabState): Tab = Tab(s.id).also { t ->
+        t.pinned = s.pinned
+        s.places.forEach { t.stack.add(Route.Browse(it)) }
+        t.panes += s.panes.map { Pane(it.loc, it.view) }
+        t.active = s.active.coerceIn(0, maxOf(0, t.panes.lastIndex))
+        t.split = s.split
+        if (desk) {
+            if (t.panes.isEmpty()) t.enterDesk(s.places.lastOrNull() ?: Loc.Computer, settings.value.desk.view)
+            t.stack.removeAll { it is Route.Browse }
+        }
+    }
+
+    fun layout() = Layout(tabs.map { it.state() }, tabIndex)
+
+    private fun show(l: Layout) {
+        clearSelection()
+        val built = l.tabs.map { build(it.copy(id = nextTab++)) }
+        tabs.clear()
+        tabs.addAll(built)
+        arrange(built[l.current.coerceIn(built.indices)])
+    }
+
+    /** «Ventana nueva»: one more besides the first, whose tabs are the ones that are remembered. */
+    private var apart = false
+    private var remembering: Job? = null
+
+    /** Writes the tabs down a moment after they change. */
+    fun remember() {
+        if (apart) return
+        remembering?.cancel()
+        remembering = luna.scope.launch {
+            delay(800)
+            val l = layout()
+            // one plain tab isn't worth skipping the home screen for
+            val again = settings.value.restoreTabs && l.worthKeeping
+            withContext(Dispatchers.IO) { luna.sessions.save(l, again) }
+        }
+    }
+
+    /** The same, without waiting: Luna is leaving the screen and may not come back. */
+    fun rememberNow() {
+        if (apart) return
+        remembering?.cancel()
+        val l = layout()
+        luna.sessions.save(l, settings.value.restoreTabs && l.worthKeeping)
+    }
+
+    /**
+     * What desktop mode does with a key, before anything on screen has seen it; true if it was
+     * for it. Set by [io.github.julssvanderhaack.luna.ui.desk.DeskRoot].
+     */
+    var deskKeys: ((android.view.KeyEvent) -> Boolean)? = null
+
+    private var restored = false
+
+    /**
+     * The tabs of the last time. [same]: Android had closed Luna to free memory and it has to
+     * come back as it was, whatever the settings say.
+     */
+    fun restore(same: Boolean) {
+        if (restored) return
+        restored = true
+        val (l, again) = luna.sessions.last() ?: return
+        if (same || again) put(l)
+    }
+
+    private fun put(l: Layout) {
+        nextTab = (l.tabs.maxOf { it.id } + 1).coerceAtLeast(nextTab)
+        val built = l.tabs.map { build(it) }
+        tabs.clear()
+        tabs.addAll(built)
+        tabIndex = l.current.coerceIn(tabs.indices)
+    }
+
+    /** It's one of those windows. It starts in your folder or, if Android had closed it to free memory, with the tabs it had: [kept], as [layout] writes them. */
+    fun startApart(kept: String?) {
+        if (restored) return
+        restored = true
+        apart = true
+        put(kept?.let { runCatching { Layout.fromJson(JSONObject(it)) }.getOrNull() } ?: Layout(listOf(TabState(0, listOf(Loc.Local(homeDir))))))
+    }
+
+    /** Opens another window. Set by [io.github.julssvanderhaack.luna.MainActivity]. */
+    var newWindow: (() -> Unit)? by mutableStateOf(null)
+
+    private fun workspaceJob(work: () -> Unit) = viewModelScope.launch {
+        try {
+            withContext(Dispatchers.IO) { work() }
+        } catch (e: IOException) {
+            say(tr("No se han podido guardar los espacios de trabajo: %1", reason(e)))
+        }
+        workspaces = withContext(Dispatchers.IO) { luna.sessions.workspaces() }
+    }
+
+    fun saveWorkspace(name: String) {
+        val l = layout()
+        workspaceJob { luna.sessions.saveWorkspace(Workspace(name, l)) }
+        workspace = name
+        say(tr("Espacio de trabajo «%1» guardado", name))
+    }
+
+    /** Its tabs take the place of the ones there are, which can be brought back. */
+    fun openWorkspace(w: Workspace) {
+        tabs.forEachIndexed { i, t -> closed.add(i to t.state()) }
+        while (closed.size > 20) closed.removeAt(0)
+        show(w.layout)
+        workspace = w.name
+    }
+
+    fun deleteWorkspace(name: String) {
+        workspaceJob { luna.sessions.deleteWorkspace(name) }
+        if (workspace == name) workspace = null
+    }
 
     private val _recents = MutableStateFlow<List<FileEntry>?>(null)
     val recents: StateFlow<List<FileEntry>?> = _recents
 
-    private val _clip = MutableStateFlow<Clip?>(null)
-    val clip: StateFlow<Clip?> = _clip
-
-    private val _progress = MutableStateFlow<Progress?>(null)
-    val progress: StateFlow<Progress?> = _progress
-    private var opJob: Job? = null
+    val clip: StateFlow<Clip?> = luna.clip
 
     private val _messages = MutableSharedFlow<Message>(extraBufferCapacity = 8)
     val messages: SharedFlow<Message> = _messages
 
-    var conflict by mutableStateOf<PendingConflict?>(null)
-        private set
+    /** What went wrong in the last operation, until it's been read. */
+    var problems by mutableStateOf<Problems?>(null)
 
-    val undos = mutableStateListOf<Undo>()
-    val redos = mutableStateListOf<Undo>()
+    /** What another app has sent with «Compartir», waiting for a folder. */
+    var shared by mutableStateOf<Shared?>(null)
+
+    val undos get() = operations.undos
+    val redos get() = operations.redos
 
     /** Paths selected in the current list. */
     var selection by mutableStateOf(emptySet<String>())
@@ -243,6 +403,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch { themes.load() }
+        viewModelScope.launch { workspaces = withContext(Dispatchers.IO) { luna.sessions.workspaces() } }
     }
 
     fun say(text: String, action: String? = null, onAction: (() -> Unit)? = null) {
@@ -253,42 +414,82 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun open(r: Route) {
         clearSelection()
+        if (desk && r is Route.Browse) return browse(r.loc)
+        if (desk && r == Route.Trash) return browse(Loc.Bin)
+        // over the folders of desktop mode there's one thing at a time
+        if (desk) while (stack.size > 1 && stack.last().alike(r)) stack.removeAt(stack.lastIndex)
         stack.add(r)
     }
+
+    private fun Route.alike(o: Route) = this::class == o::class
 
     fun back() {
         clearSelection()
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
+        remember()
     }
 
     fun home() {
         clearSelection()
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        remember()
+    }
+
+    private fun visited(loc: Loc) {
+        if (loc.isFolder && loc.path.isNotEmpty()) viewModelScope.launch(Dispatchers.IO) { luna.visits.add(loc.key) }
     }
 
     /** Opens a folder. Going up to one already in the history pops back to it instead of piling up. */
     fun browse(loc: Loc) {
         clearSelection()
-        if (loc !is Loc.Media && loc.path.isNotEmpty()) viewModelScope.launch(Dispatchers.IO) { luna.visits.add(loc.key) }
+        if (desk) {
+            while (stack.size > 1) stack.removeAt(stack.lastIndex)
+            pane.go(loc)
+            visited(loc)
+            remember()
+            return
+        }
+        if (loc == Loc.Computer) return home()
+        if (loc == Loc.Bin) return open(Route.Trash)
+        visited(loc)
         val i = stack.indexOfLast { it is Route.Browse && it.loc == loc }
         if (i >= 0) {
             while (stack.size > i + 1) stack.removeAt(stack.lastIndex)
         } else {
             stack.add(Route.Browse(loc))
         }
+        remember()
     }
+
+    /** [file] in its folder, picked: «Mostrar en la carpeta». */
+    fun reveal(loc: Loc, file: String) {
+        browse(loc.at(Paths.parent(file)))
+        if (desk) pane.expected = setOf(file) else {
+            selection = setOf(file)
+            shown = file
+        }
+    }
+
+    /** A path the phone's list has to bring into view. */
+    var shown by mutableStateOf<String?>(null)
 
     fun replaceTop(r: Route) {
         stack[stack.lastIndex] = r
+        remember()
     }
 
     override fun onCleared() {
+        operations.leave(this)
         luna.visits.save()
     }
 
     // ---- listing ----
 
     fun vfsIdOf(loc: Loc) = if (loc is Loc.Remote) "sftp:${loc.serverId}" else LocalVfs.id
+
+    /** Paths in the trash → what they are, from the last time it was listed. */
+    var bin by mutableStateOf(emptyMap<String, TrashItem>())
+        private set
 
     /** Blocking; may throw HostKeyException/AuthException for remote folders. */
     fun vfs(loc: Loc): Vfs = vfsById(vfsIdOf(loc))
@@ -313,6 +514,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun listingKey(loc: Loc, s: AppSettings) = "${loc.key}|${s.showHidden}|${s.sort}"
 
+    /** Folders sorted by what they hold, once that's known. */
+    fun bySize(list: List<FileEntry>, s: AppSettings, sizes: Map<String, Long>): List<FileEntry> =
+        if (!s.folderSizes || s.sort.by != SortBy.SIZE || sizes.isEmpty()) list
+        else sortEntries(list, s.sort) { if (it.isDir) sizes[it.path] ?: -1 else it.size }
+
+    /** Measures the folders in [list] if the setting is on. */
+    fun measure(loc: Loc, list: List<FileEntry>) {
+        if (settings.value.folderSizes && loc !is Loc.Remote && loc != Loc.Bin) luna.sizes.want(list)
+    }
+
     fun cachedList(loc: Loc, s: AppSettings): List<FileEntry>? = listings.get(listingKey(loc, s))
 
     suspend fun list(loc: Loc, s: AppSettings): List<FileEntry> = withContext(Dispatchers.IO) {
@@ -324,6 +535,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             is Loc.Media -> MediaQueries.query(getApplication(), loc.category)
                 .filter { File(it.path).exists() }
                 .let { if (loc.category == Category.RECENT || loc.category.media) it else sortEntries(it, s.sort) }
+            // what's on a pendrive that isn't plugged in stays in the list, out of sight
+            is Loc.Labelled -> labels.value.let { l -> if (loc.tag == null) l.starred else l.with(loc.tag) }
+                .mapNotNull { LocalVfs.stat(it) }.let { sortEntries(it, s.sort) }
+            Loc.Computer -> volumes.value.map { it.entry }
+            Loc.Bin -> {
+                val items = volumes.value.flatMap { runCatching { Trash.list(it.path) }.getOrDefault(emptyList()) }
+                viewModelScope.launch { bin = items.associateBy { it.entry.path } }
+                sortEntries(items.map { it.entry.copy(name = Paths.name(it.originalPath), modified = it.deleted) }, s.sort)
+            }
             else -> {
                 val listed = runCatching { vfs(loc).list(loc.path) }
                 val known = if (loc is Loc.Local) mountedChildren(loc.path) else emptyList()
@@ -362,40 +582,69 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Names containing [query] (accents and case ignored) anywhere below [root],
      * or files whose text contains it with [filter].contents; local folders only.
      */
-    suspend fun search(root: String, query: String, showHidden: Boolean, filter: SearchFilter, onBatch: (List<FileEntry>) -> Unit) = withContext(Dispatchers.IO) {
-        val q = fold(query.trim())
-        if (q.isEmpty() && !filter.narrows) return@withContext
-        val found = ArrayList<FileEntry>()
-        val queue = ArrayDeque<File>().apply { add(File(root)) }
+    suspend fun search(root: String, query: String, showHidden: Boolean, filter: SearchFilter, onBatch: (List<FileEntry>) -> Unit) =
+        look(Loc.Local(root), TextPattern(query), showHidden, filter, max = 500) { hits -> onBatch(hits.map { it.entry }) }
+
+    /**
+     * Looks for [pattern] from [root] down, in names or (on the phone and its drives) inside the
+     * files; [onBatch] gets all there is so far, every little while and at the end. True if it
+     * stopped at [max].
+     */
+    suspend fun look(
+        root: Loc, pattern: TextPattern, showHidden: Boolean, filter: SearchFilter, subfolders: Boolean = true, lines: Int = 1, max: Int = 2000, onBatch: (List<Hit>) -> Unit,
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (pattern.isEmpty && !filter.narrows) return@withContext false
+        val found = ArrayList<Hit>()
+        var count = 0
         var last = System.nanoTime()
         val now = System.currentTimeMillis()
-        while (queue.isNotEmpty() && found.size < 500) {
+        suspend fun tell() {
+            val snap = found.toList()
+            withContext(Dispatchers.Main) { onBatch(snap) }
+        }
+        // a name is enough to leave most files out, so on the phone the rest isn't asked about them
+        fun hit(name: String, entry: () -> FileEntry): Hit? {
+            if (!filter.contents) {
+                if (!pattern.matchesName(name)) return null
+                return entry().takeIf { !filter.narrows || filter.keeps(it, now) }?.let { Hit(it) }
+            }
+            val e = entry().takeIf { ContentSearch.worth(it) && filter.keeps(it, now) } ?: return null
+            if (pattern.isEmpty) return Hit(e)
+            return ContentSearch.lines(File(e.path), pattern, lines).takeIf { it.isNotEmpty() }?.let { Hit(e, it) }
+        }
+        val v = if (root is Loc.Remote) vfs(root) else null
+        val queue = ArrayDeque<String>().apply { add(root.path) }
+        while (queue.isNotEmpty() && count < max) {
             currentCoroutineContext().ensureActive()
-            val dir = queue.removeFirst()
-            // Android/data and Android/obb are other apps' and unreadable anyway
-            if (dir.name == "Android" && dir.parentFile?.parentFile?.path == "/storage/emulated") continue
-            if (dir.name == Trash.DIR) continue
-            val kids = dir.listFiles() ?: continue
-            for (f in kids) {
-                if (!showHidden && f.name.startsWith('.')) continue
-                val isDir = f.isDirectory
-                if (isDir) queue.add(f)
-                val e = if (filter.contents || filter.narrows) LocalVfs.entry(f) else null
-                val hit = when {
-                    filter.contents -> e != null && ContentSearch.worth(e) && filter.keeps(e, now) && (q.isEmpty() || ContentSearch.contains(f, q))
-                    else -> fold(f.name).contains(q) && (e == null || filter.keeps(e, now))
+            val path = queue.removeFirst()
+            if (v != null) {
+                for (e in runCatching { v.list(path) }.getOrDefault(emptyList())) {
+                    if (!showHidden && e.hidden) continue
+                    if (e.isDir && !e.isLink && subfolders) queue.add(e.path)
+                    hit(e.name) { e }?.let { found += it; count++ }
                 }
-                if (hit) found += e ?: LocalVfs.entry(f)
-                if (found.size >= 500) break
+            } else {
+                val dir = File(path)
+                // Android/data and Android/obb are other apps' and unreadable anyway
+                if (dir.name == "Android" && dir.parentFile?.parentFile?.path == "/storage/emulated") continue
+                if (dir.name == Trash.DIR) continue
+                for (f in dir.listFiles() ?: continue) {
+                    if (!showHidden && f.name.startsWith('.')) continue
+                    if (subfolders && f.isDirectory) queue.add(f.path)
+                    hit(f.name) { LocalVfs.entry(f) }?.let {
+                        found += it
+                        count += maxOf(1, it.lines.size)
+                    }
+                    if (count >= max) break
+                }
             }
             if (System.nanoTime() - last > 250_000_000) {
                 last = System.nanoTime()
-                val snap = found.toList()
-                withContext(Dispatchers.Main) { onBatch(snap) }
+                tell()
             }
         }
-        val snap = found.toList()
-        withContext(Dispatchers.Main) { onBatch(snap) }
+        tell()
+        count >= max
     }
 
     /** "Ir a una carpeta": frequent folders, favourites, volumes and the folders in the home, for [query]. */
@@ -404,7 +653,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val serverTitles = luna.servers.servers.value.associate { it.id to it.title }
         fun add(key: String) {
             val loc = locFromKey(key) ?: return
-            if (loc is Loc.Media) return
+            if (!loc.isFolder) return
             names[key] = when (loc) {
                 is Loc.Remote -> "${serverTitles[loc.serverId] ?: return}:${loc.path}"
                 else -> loc.path
@@ -435,6 +684,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setView(v: ViewMode) = viewModelScope.launch { store.setView(v) }
     fun setOpenInLuna(on: Boolean) = viewModelScope.launch { store.setOpenInLuna(on) }
     fun setUseTrash(on: Boolean) = viewModelScope.launch { store.setUseTrash(on) }
+    fun setTrashDays(days: Int) = viewModelScope.launch { store.setTrashDays(days) }
+    fun setGroup(g: GroupBy) = viewModelScope.launch { store.setGroup(g) }
+    fun setGroupMedia(g: GroupBy) = viewModelScope.launch { store.setGroupMedia(g) }
+    fun setFolderSizes(on: Boolean) = viewModelScope.launch { store.setFolderSizes(on) }
+    fun setRestoreTabs(on: Boolean) = viewModelScope.launch {
+        store.setRestoreTabs(on)
+        remember()
+    }
+    fun setIcons(i: IconStyle) = viewModelScope.launch {
+        store.setDesk(settings.value.desk.copy(cards = i == IconStyle.CARDS))
+        if (i != IconStyle.CARDS) store.setBadges(i == IconStyle.CID)
+    }
+    fun setDesk(change: (DeskSettings) -> DeskSettings) = viewModelScope.launch { store.setDesk(change(settings.value.desk)) }
     fun setServerConfig(c: ServerConfig) = viewModelScope.launch { store.setServer(c) }
     suspend fun serverConfig() = store.serverConfig()
 
@@ -443,6 +705,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleFavorite(loc: Loc) = viewModelScope.launch {
         val f = settings.value.favorites
         store.setFavorites(if (loc.key in f) f - loc.key else f + loc.key)
+    }
+
+    fun addFavorites(list: List<Loc>) = viewModelScope.launch { store.setFavorites((settings.value.favorites + list.map { it.key }).distinct()) }
+
+    /** Puts a favourite before [before], or last. */
+    fun moveFavorite(key: String, before: String?) = viewModelScope.launch {
+        val f = settings.value.favorites - key
+        val at = before?.let { f.indexOf(it) }?.takeIf { it >= 0 } ?: f.size
+        store.setFavorites(f.take(at) + key + f.drop(at))
+    }
+
+    // ---- stars and colours ----
+
+    fun star(entries: List<FileEntry>, on: Boolean) = label { if (on) it.star(entries.map { e -> e.path }) else it.unstar(entries.map { e -> e.path }) }
+
+    fun tag(entries: List<FileEntry>, tag: Tag?) = label { it.tag(entries.map { e -> e.path }, tag) }
+
+    private fun label(how: (Labels) -> Labels) = viewModelScope.launch {
+        withContext(Dispatchers.IO) { luna.labels.change(how) }
+        operations.changed()
+    }
+
+    /** What was moved or renamed takes its star, its colour, its place in the favourites and its score along, and open tabs go after it. */
+    private suspend fun follow(from: String, to: String, pairs: List<Pair<String, String>>) {
+        if (pairs.isEmpty()) return
+        if (from == LocalVfs.id && to == LocalVfs.id) withContext(Dispatchers.IO) { luna.labels.change { it.follow(pairs) } }
+        fun key(id: String, path: String) = if (id == LocalVfs.id) path else "$id:$path"
+        val moves = pairs.map { (a, b) -> key(from, a) to key(to, b) }
+        withContext(Dispatchers.IO) { luna.visits.follow(moves) }
+        val f = settings.value.favorites
+        val g = f.map { followed(it, moves) }
+        if (f != g) store.setFavorites(g)
+        fun moved(l: Loc) = followed(l.key, moves).takeIf { it != l.key }?.let { locFromKey(it) }
+        for (t in tabs) {
+            t.panes.forEach { p -> moved(p.loc)?.let { p.relocate(it) } }
+            t.stack.forEachIndexed { i, r -> if (r is Route.Browse) moved(r.loc)?.let { t.stack[i] = Route.Browse(it) } }
+        }
     }
 
     fun saveTheme(p: Palette, replacing: String?) = viewModelScope.launch {
@@ -501,103 +800,130 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- operations ----
 
-    private suspend fun askConflict(c: Conflict): Answer = withContext(Dispatchers.Main) {
-        val d = CompletableDeferred<Answer>()
-        conflict = PendingConflict(c, d)
-        try {
-            d.await()
-        } finally {
-            conflict = null
-        }
-    }
+    /**
+     * What an operation did: what to say, how to undo it, and what goes in the history. [made]
+     * are the new things, to pick them in desktop mode.
+     */
+    private class Done(
+        val text: String? = null,
+        val undo: Undo? = null,
+        val paths: List<Pair<String, String>> = emptyList(),
+        val made: List<String> = emptyList(),
+        /** On the main thread, when it's over. */
+        val then: suspend () -> Unit = {},
+        /** The snackbar's button; «Deshacer» if there's something to undo. */
+        val action: Pair<String, () -> Unit>? = null,
+    )
 
-    /** Runs a file operation on the app scope, with the progress card and a message on failure. */
-    private fun run(block: suspend (FileOps) -> String?) {
-        if (opJob?.isActive == true) {
-            say(tr("Espera a que termine la operación en curso"))
-            return
+    /**
+     * Runs a file operation on the app's scope: any number of them at once, and they go on if
+     * you leave Luna. What fails is told in a dialog; cancelling keeps, and lets you undo, what
+     * had been done.
+     */
+    private fun run(block: suspend (FileOps) -> Done?) = operations.start(this) { op ->
+        val ops = FileOps({ op.progress.value = it }, { operations.ask(op, it) })
+        val where = if (desk) pane else null
+        var done: Done? = null
+        var failure: String? = null
+        var stopped = false
+        try {
+            // kept before leaving: a cancelled withContext throws even when there's a result
+            withContext(Dispatchers.IO) { done = block(ops) }
+        } catch (_: CancellationException) {
+            stopped = true
+        } catch (e: Exception) {
+            failure = e.message?.takeIf { it.isNotBlank() } ?: reason(e)
         }
-        opJob = luna.scope.launch {
-            val ops = FileOps({ p -> _progress.value = p }, ::askConflict)
-            try {
-                val msg = withContext(Dispatchers.IO) { block(ops) }
-                msg?.let { say(it) }
-            } catch (e: CancellationException) {
-                say(tr("Cancelado"))
-            } catch (e: Exception) {
-                say(e.message ?: e.javaClass.simpleName)
-            } finally {
-                _progress.value = null
-                _tick.value++
-                loadRecents()
+        withContext(NonCancellable) {
+            stopped = stopped || ops.cancelled
+            val d = done
+            val errors = ops.errors + listOfNotNull(failure)
+            val title = op.progress.value.title
+            d?.then?.invoke()
+            d?.undo?.let {
+                undos.add(it)
+                if (undos.size > 100) undos.removeAt(0)
+                redos.clear()
+            }
+            if (title.isNotEmpty()) operations.record(
+                title,
+                if (stopped) Finished.Ending.CANCELLED else if (errors.isEmpty()) Finished.Ending.DONE else Finished.Ending.PROBLEMS,
+                d?.paths.orEmpty(), errors,
+            )
+            operations.changed()
+            loadRecents()
+            if (where != null && !d?.made.isNullOrEmpty()) where.expected = d.made.toSet()
+            val button = d?.action ?: d?.undo?.let { tr("Deshacer") to ::undo }
+            when {
+                ops.errors.isNotEmpty() -> problems = Problems(title, errors)
+                stopped -> say(tr("Cancelado"), button?.first, button?.second)
+                failure != null -> say(failure)
+                d?.text != null -> say(d.text, button?.first, button?.second)
+            }
+            if (!luna.visible && op.age > 5_000 && title.isNotEmpty()) {
+                OperationsService.tellFinished(luna, title, if (stopped) tr("Cancelado") else if (errors.isEmpty()) tr("Terminado") else tr("Hubo problemas"))
             }
         }
-    }
-
-    fun cancelOp() {
-        conflict?.answer?.cancel()
-        opJob?.cancel()
     }
 
     /** Tells MediaStore so Recientes, Imágenes, the gallery… see the change. */
     private fun scan(paths: Collection<String>) {
         val local = paths.filter { it.startsWith("/") }
         if (local.isEmpty()) return
-        val expanded = local.flatMap { p -> File(p).let { f -> if (f.isDirectory) f.walkTopDown().map { it.path }.toList() else listOf(p) } }
-        MediaScannerConnection.scanFile(getApplication(), expanded.take(5000).toTypedArray(), null, null)
+        val expanded = local.asSequence().flatMap { p -> File(p).let { f -> if (f.isDirectory) f.walkTopDown().map { it.path } else sequenceOf(p) } }
+        MediaScannerConnection.scanFile(getApplication(), expanded.take(5000).toList().toTypedArray(), null, null)
     }
 
     private fun scanIfLocal(vfsId: String, paths: Collection<String>) {
         if (vfsId == LocalVfs.id) scan(paths)
     }
 
-    /** Records [u] and offers "Deshacer" in the snackbar with [text]. */
-    private fun done(u: Undo, text: String) {
-        undos.add(u)
-        if (undos.size > 50) undos.removeAt(0)
-        redos.clear()
-        say(text, tr("Deshacer")) { undo() }
-    }
-
     fun copy(loc: Loc, entries: List<FileEntry>, cut: Boolean) {
-        _clip.value = Clip(vfsIdOf(loc), entries, cut)
+        luna.clip.value = Clip(vfsIdOf(loc), entries, cut)
+        luna.clipAt = System.currentTimeMillis()
+        // next to the windows of other apps, to be pasted in them too; on the phone there's «Compartir»
+        if (desk && !cut && loc !is Loc.Remote && entries.none { it.isDir }) Clipboard.put(getApplication(), entries.map { File(it.path) })
         clearSelection()
     }
 
     fun clearClip() {
-        _clip.value = null
+        luna.clip.value = null
     }
 
+    /** Another app has copied files, and later than Luna. */
+    fun copiedOutside() = Clipboard.hasFiles(getApplication(), luna.clipAt)
+
     fun paste(dest: Loc) {
-        val c = _clip.value ?: return
-        if (c.cut) _clip.value = null
+        if (copiedOutside()) Clipboard.files(getApplication())?.let { return saveShared(it, dest) }
+        val c = luna.clip.value ?: return
+        if (c.cut) clearClip()
         transfer(c.vfsId, c.entries, vfsIdOf(dest), dest.path, c.cut)
     }
 
-    /** "Copiar a…" / "Mover a…" and paste: [entries] from [srcId] into [dir] on [dstId]. */
+    /** "Copiar a…" / "Mover a…", dropping and paste: [entries] from [srcId] into [dir] on [dstId]. */
     fun transfer(srcId: String, entries: List<FileEntry>, dstId: String, dir: String, move: Boolean) {
         clearSelection()
         run { ops ->
             val t = ops.transfer(vfsById(srcId), entries, vfsById(dstId), dir, move)
             scanIfLocal(dstId, t.created)
             if (move) scanIfLocal(srcId, t.pairs.map { it.first })
-            val n = t.pairs.size
-            when {
-                n == 0 -> tr("No se ha pegado nada")
-                t.replaced -> if (move) tr("%1 (se ha reemplazado algo: no se puede deshacer)", plural(n, "elemento movido", "elementos movidos"))
-                else tr("%1 (se ha reemplazado algo: no se puede deshacer)", plural(n, "elemento copiado", "elementos copiados"))
-                else -> {
-                    val text = if (move) plural(n, "elemento movido", "elementos movidos") else plural(n, "elemento copiado", "elementos copiados")
-                    withContext(Dispatchers.Main) {
-                        done(
-                            if (move) Undo.Moved(tr("Mover"), srcId, dstId, t.pairs)
-                            else Undo.Copied(tr("Copiar"), srcId, entries, dstId, dir, t.created),
-                            text,
-                        )
-                    }
-                    null
-                }
+            if (t.pairs.isEmpty()) return@run Done(if (ops.errors.isEmpty()) tr("No se ha pegado nada") else null)
+            val names = if (entries.size == 1) what(listOf(entries[0].name)) else what(t.pairs.map { Paths.name(it.first) })
+            val place = Paths.name(dir)
+            val text = when {
+                move && entries.size == 1 -> tr("%1 movido a «%2»", names, place)
+                move -> tr("%1 movidos a «%2»", names, place)
+                entries.size == 1 -> tr("%1 copiado en «%2»", names, place)
+                else -> tr("%1 copiados en «%2»", names, place)
             }
+            Done(
+                if (t.replaced.isEmpty()) text else text + tr(" (lo reemplazado no se puede recuperar)"),
+                // a copy that took the place of something stays: there'd be nothing to put back
+                if (move) Undo.Moved(tr("mover %1", names), srcId, dstId, t.pairs, half = t.half)
+                else (t.created - t.replaced).takeIf { it.isNotEmpty() }?.let { Undo.Made(tr("copiar %1", names), dstId, it, Undo.Again.Copy(srcId, entries, dir)) },
+                t.pairs, t.created,
+                then = { if (move) follow(srcId, dstId, t.pairs) },
+            )
         }
     }
 
@@ -611,14 +937,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         run { ops ->
             if (toTrash) {
                 val items = ops.trash(entries, ::rootOf)
-                scan(entries.map { it.path })
-                val text = if (entries.size == 1) tr("«%1» a la papelera", entries[0].name) else tr("%1 elementos a la papelera", entries.size)
-                withContext(Dispatchers.Main) { done(Undo.Trashed(tr("Mover a la papelera"), items), text) }
-                null
+                val gone = items.map { it.originalPath }
+                scan(gone)
+                if (items.isEmpty()) return@run Done()
+                val names = what(gone.map { Paths.name(it) })
+                Done(tr("%1 a la papelera", names), Undo.Trashed(tr("mover a la papelera %1", names), items), gone.map { it to it })
             } else {
-                ops.delete(vfsById(id), entries)
-                scanIfLocal(id, entries.map { it.path })
-                if (entries.size == 1) tr("«%1» eliminado", entries[0].name) else "${entries.size} elementos eliminados"
+                val gone = ops.delete(vfsById(id), entries).map { it.path }
+                scanIfLocal(id, gone)
+                if (gone.isEmpty()) return@run Done()
+                val names = what(gone.map { Paths.name(it) })
+                Done(if (gone.size == 1) tr("%1 eliminado", names) else tr("%1 eliminados", names), paths = gone.map { it to it })
             }
         }
     }
@@ -626,133 +955,68 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun canTrash(loc: Loc, entries: List<FileEntry>) =
         settings.value.useTrash && loc !is Loc.Remote && entries.all { rootOf(it.path) != null }
 
-    fun rename(loc: Loc, e: FileEntry, newName: String) = renameMany(loc, listOf(e to newName), tr("Renombrar"))
+    fun rename(loc: Loc, e: FileEntry, newName: String) = renameMany(loc, listOf(e to newName))
 
-    /** Renombrar en lote too: all at once, through temporary names so a↔b swaps work. */
-    fun renameMany(loc: Loc, renames: List<Pair<FileEntry, String>>, label: String = tr("Renombrar en lote")) {
+    /** Renombrar en lote too: all at once, so names can be swapped. */
+    fun renameMany(loc: Loc, renames: List<Pair<FileEntry, String>>) {
         clearSelection()
         val id = vfsIdOf(loc)
-        run {
-            val v = vfsById(id)
-            val todo = renames.filter { (e, n) -> e.name != n }
-            if (todo.isEmpty()) return@run null
-            val sources = todo.map { it.first.path }.toSet()
-            val targets = todo.map { (e, n) -> Paths.join(e.parent, n) }
-            if (targets.toSet().size != targets.size) throw IOException(tr("Dos archivos acabarían con el mismo nombre"))
-            for (t in targets) if (t !in sources && v.exists(t)) throw IOException(tr("Ya existe «%1»", Paths.name(t)))
-            val swap = targets.any { it in sources }
-            val pairs = ArrayList<Pair<String, String>>()
-            if (swap) {
-                val temps = todo.mapIndexed { i, (e, _) -> Paths.join(e.parent, ".luna-renombrando-$i-${e.name}") }
-                todo.zip(temps).forEach { (r, tmp) -> if (!v.move(r.first.path, tmp)) throw IOException(tr("No se ha podido renombrar «%1»", r.first.name)) }
-                temps.zip(targets).forEach { (tmp, t) -> if (!v.move(tmp, t)) throw IOException(tr("No se ha podido renombrar a «%1»", Paths.name(t))) }
-            } else {
-                todo.zip(targets).forEach { (r, t) ->
-                    if (!v.move(r.first.path, t)) throw IOException(tr("No se ha podido renombrar «%1»", r.first.name))
-                    pairs += r.first.path to t
-                }
-            }
-            if (swap) pairs += todo.map { it.first.path }.zip(targets)
-            scanIfLocal(id, sources + targets)
-            withContext(Dispatchers.Main) {
-                done(Undo.Moved(label, id, id, pairs), if (pairs.size == 1) tr("Renombrado a «%1»", Paths.name(pairs[0].second)) else "${pairs.size} renombrados")
-            }
-            null
+        val todo = renames.filter { (e, n) -> e.name != n }.map { (e, n) -> e.path to Paths.join(e.parent, n) }
+        if (todo.isEmpty()) return
+        run { ops ->
+            val names = what(todo.map { Paths.name(it.first) })
+            ops.begin(tr("Renombrando %1", names))
+            val done = ops.rename(vfsById(id), todo)
+            scanIfLocal(id, done.flatMap { listOf(it.first, it.second) })
+            if (done.isEmpty()) return@run Done()
+            Done(
+                if (done.size == 1) tr("Renombrado a «%1»", Paths.name(done[0].second)) else tr("%1 renombrados", what(done.map { it.first })),
+                Undo.Moved(tr("renombrar %1", names), id, id, done, renamed = true), done, done.map { it.second },
+                then = { follow(id, id, done) },
+            )
         }
     }
 
-    fun create(loc: Loc, name: String, folder: Boolean) {
+    /** [exact]: that name or nothing; otherwise «nombre (2)» if it's taken. [then] gets the path. */
+    fun create(loc: Loc, name: String, folder: Boolean, exact: Boolean = true, then: (String) -> Unit = {}) {
         val id = vfsIdOf(loc)
-        run {
+        run { ops ->
             val v = vfsById(id)
-            val target = Paths.join(loc.path, name)
+            ops.begin(tr("Creando «%1»", name))
+            val target = Paths.join(loc.path, if (exact) name else Paths.freeName(name, folder) { v.exists(Paths.join(loc.path, it)) })
             if (v.exists(target)) throw IOException(tr("Ya existe «%1»", name))
             if (folder) v.mkdir(target) else v.createFile(target)
-            withContext(Dispatchers.Main) {
-                undos.add(Undo.Created(if (folder) tr("Nueva carpeta") else tr("Nuevo archivo"), id, target, folder, if (folder) Undo.Made.FOLDER else Undo.Made.FILE))
-                redos.clear()
-            }
-            null
+            scanIfLocal(id, listOf(target))
+            Done(
+                undo = Undo.Made(tr("crear «%1»", Paths.name(target)), id, listOf(target), Undo.Again.Empty(folder)),
+                paths = listOf(target to target), made = listOf(target), then = { then(target) },
+            )
         }
     }
 
-    fun undo() {
-        val u = undos.removeLastOrNull() ?: return
+    private var reversing = false
+
+    fun undo() = step(undos, redos, undo = true)
+    fun redo() = step(redos, undos, undo = false)
+
+    private fun step(from: SnapshotStateList<Undo>, to: SnapshotStateList<Undo>, undo: Boolean) {
+        if (reversing) return
+        val u = from.removeLastOrNull() ?: return
+        reversing = true
         run { ops ->
-            val redo = reverse(ops, u, undo = true)
-            withContext(Dispatchers.Main) {
-                redo?.let { redos.add(it) }
-                say("Deshecho: ${u.label.lowercase()}", if (redo != null) tr("Rehacer") else null) { redo() }
-            }
-            null
-        }
-    }
-
-    fun redo() {
-        val u = redos.removeLastOrNull() ?: return
-        run { ops ->
-            val again = reverse(ops, u, undo = false)
-            withContext(Dispatchers.Main) {
-                again?.let { undos.add(it) }
-                say("Rehecho: ${u.label.lowercase()}", if (again != null) tr("Deshacer") else null) { undo() }
-            }
-            null
-        }
-    }
-
-    /** Moves [from] on [fromId] to exactly [to] on [toId]. */
-    private suspend fun relocate(ops: FileOps, fromId: String, from: String, toId: String, to: String) {
-        val src = vfsById(fromId)
-        val dst = vfsById(toId)
-        if (dst.exists(to)) throw IOException(tr("Ya hay algo en «%1»: no se puede deshacer", Paths.name(to)))
-        if (fromId == toId && src.move(from, to)) return
-        val e = src.stat(from) ?: throw IOException(tr("«%1» ya no está", Paths.name(from)))
-        val t = ops.transfer(src, listOf(e), dst, Paths.parent(to), move = true)
-        val landed = t.created.singleOrNull() ?: return
-        if (landed != to && !dst.move(landed, to)) throw IOException(tr("No se ha podido volver a llamar «%1»", Paths.name(to)))
-    }
-
-    /** Does the opposite of [u] (or [u] again) and returns what would reverse that. */
-    private suspend fun reverse(ops: FileOps, u: Undo, undo: Boolean): Undo? = when (u) {
-        is Undo.Moved -> {
-            ops.begin(if (undo) tr("Deshaciendo") else tr("Rehaciendo"))
-            val list = if (undo) u.pairs.reversed() else u.pairs
-            for ((a, b) in list) if (undo) relocate(ops, u.dstVfs, b, u.srcVfs, a) else relocate(ops, u.srcVfs, a, u.dstVfs, b)
-            scanIfLocal(u.srcVfs, u.pairs.map { it.first })
-            scanIfLocal(u.dstVfs, u.pairs.map { it.second })
-            u
-        }
-        is Undo.Copied -> if (undo) {
-            val v = vfsById(u.dstVfs)
-            ops.delete(v, u.created.mapNotNull { v.stat(it) })
-            scanIfLocal(u.dstVfs, u.created)
-            u
-        } else {
-            val t = ops.transfer(vfsById(u.srcVfs), u.entries, vfsById(u.dstVfs), u.dir, move = false)
-            scanIfLocal(u.dstVfs, t.created)
-            u.copy(created = t.created)
-        }
-        is Undo.Trashed -> if (undo) {
-            ops.begin(tr("Restaurando"), u.items.size.toLong())
-            u.items.forEach { Trash.restore(it, exact = true) }
-            scan(u.items.map { it.originalPath })
-            u
-        } else {
-            val items = ops.trash(u.items.mapNotNull { LocalVfs.stat(it.originalPath) }, ::rootOf)
-            scan(u.items.map { it.originalPath })
-            u.copy(items = items)
-        }
-        is Undo.Created -> {
-            val v = vfsById(u.vfs)
-            if (undo) {
-                v.stat(u.path)?.let { e ->
-                    if (e.isDir && v.list(u.path).isNotEmpty() && u.made == Undo.Made.FOLDER) throw IOException(tr("«%1» ya no está vacía: no se deshace", e.name))
-                    v.delete(e)
-                }
-            } else if (u.isDir) v.mkdir(u.path) else if (u.made == Undo.Made.FILE) v.createFile(u.path) else return null
-            scanIfLocal(u.vfs, listOf(u.path))
-            if (!undo || u.made == Undo.Made.FOLDER || u.made == Undo.Made.FILE) u else null
-        }
+            val work = Undoer(::vfsById, ::rootOf) { settings.value.useTrash }
+            val next = work.reverse(ops, u, undo)
+            scan(work.touched)
+            Done(
+                if (undo) tr("Deshecho: %1", u.label) else tr("Rehecho: %1", u.label),
+                paths = work.touched.map { it to it },
+                then = {
+                    next?.let { to.add(it) }
+                    work.moved.groupBy({ it.first }, { it.second }).forEach { (id, pairs) -> follow(id, id, pairs) }
+                },
+                action = next?.let { if (undo) tr("Rehacer") to ::redo else tr("Deshacer") to ::undo },
+            )
+        }.whenOver { reversing = false }
     }
 
     // ---- trash ----
@@ -761,16 +1025,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         volumes.value.flatMap { runCatching { Trash.list(it.path) }.getOrDefault(emptyList()) }.sortedByDescending { it.deleted }
     }
 
-    fun restore(items: List<TrashItem>) = run {
-        val back = items.map { Trash.restore(it) }
-        scan(back)
-        if (items.size == 1) tr("«%1» restaurado en %2", Paths.name(back[0]), Paths.parent(back[0])) else "${items.size} elementos restaurados"
+    fun restore(items: List<TrashItem>) = run { ops ->
+        val back = ops.restore(items)
+        val paths = back.map { it.second }
+        scan(paths)
+        if (back.isEmpty()) return@run Done()
+        val names = what(back.map { Paths.name(it.first.originalPath) })
+        Done(
+            if (back.size == 1) tr("%1 restaurado en %2", names, Paths.parent(paths[0])) else tr("%1 restaurados", names),
+            Undo.Made(tr("restaurar %1", names), LocalVfs.id, paths), back.map { it.first.originalPath to it.second },
+        )
     }
 
     fun purge(items: List<TrashItem>) = run { ops ->
-        ops.begin(tr("Vaciando la papelera"), items.size.toLong())
-        items.forEach { ops.current(it.entry.name); Trash.purge(it) }
-        if (items.size == 1) tr("«%1» eliminado para siempre", items[0].entry.name) else tr("%1 elementos eliminados para siempre", items.size)
+        val names = what(items.map { Paths.name(it.originalPath) })
+        ops.begin(tr("Eliminando de la papelera %1", names), items.size.toLong())
+        val gone = items.filter { i ->
+            currentCoroutineContext().ensureActive()
+            ops.current(Paths.name(i.originalPath))
+            Trash.purge(i).also { ok ->
+                if (!ok) ops.errors += tr("No se ha podido eliminar «%1»: %2", Paths.name(i.originalPath), tr("no hay permiso"))
+                ops.next()
+            }
+        }
+        Done(if (gone.size == 1) tr("%1 eliminado para siempre", names) else tr("%1 eliminados para siempre", what(gone.map { it.originalPath })), paths = gone.map { it.originalPath to it.originalPath })
     }
 
     // ---- archives ----
@@ -785,20 +1063,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val target = Paths.join(dir, file)
             ops.compress(v, entries, target, format)
             scanIfLocal(id, listOf(target))
-            withContext(Dispatchers.Main) { done(Undo.Created(tr("Comprimir"), id, target, false, Undo.Made.ARCHIVE), tr("Creado «%1»", file)) }
-            null
+            Done(
+                tr("Creado «%1»", file), Undo.Made(tr("comprimir %1", what(entries.map { it.name })), id, listOf(target)),
+                entries.map { it.path to target }, listOf(target),
+            )
         }
     }
 
-    fun extract(loc: Loc, e: FileEntry) {
-        val id = vfsIdOf(loc)
+    /** «Extraer aquí» and «Extraer en…»: each of [list] in a folder of its own, next to it or in [into]. */
+    fun extract(loc: Loc, list: List<FileEntry>, into: Loc? = null) {
+        clearSelection()
+        val id = vfsIdOf(into ?: loc)
         run { ops ->
             val v = vfsById(id)
-            val local = fetch(ops, loc, e)
-            val out = ops.extract(v, e, local)
-            scanIfLocal(id, listOf(out))
-            withContext(Dispatchers.Main) { done(Undo.Created(tr("Extraer"), id, out, true, Undo.Made.EXTRACTED), tr("Extraído en «%1»", Paths.name(out))) }
-            null
+            val made = ArrayList<Pair<String, String>>()
+            for (e in list) try {
+                currentCoroutineContext().ensureActive()
+                made += e.path to ops.extract(v, e, fetch(ops, loc, e), into?.path ?: e.parent)
+            } catch (x: CancellationException) {
+                if (made.isEmpty()) throw x
+                ops.cancelled = true
+                break
+            } catch (x: Exception) {
+                if (list.size == 1) throw x
+                ops.errors += "${e.name}: ${reason(x)}"
+            }
+            if (made.isEmpty()) return@run null
+            val out = made.map { it.second }
+            scanIfLocal(id, out)
+            val names = what(made.map { Paths.name(it.first) })
+            Done(
+                if (made.size == 1) tr("Extraído en «%1»", Paths.name(out[0])) else tr("%1 extraídos", names),
+                Undo.Made(tr("extraer %1", names), id, out), made, out,
+            )
         }
     }
 
@@ -817,8 +1114,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun extractMember(archive: File, path: String, then: (File) -> Unit) = run {
         val out = File(getApplication<Application>().cacheDir, "archivos/${archive.name}/$path")
         if (!out.exists()) Archives.extractOne(archive, path, out)
-        withContext(Dispatchers.Main) { then(out) }
-        null
+        Done(then = { then(out) })
     }
 
     // ---- encryption ----
@@ -838,7 +1134,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val base = name.removeSuffix(".gpg").removeSuffix(".tar")
             val file = Paths.freeName(if (tarred) "$base.tar.gpg" else "$base.gpg", false) { v.exists(Paths.join(dir, it)) }
             val target = Paths.join(dir, file)
-            ops.begin(tr("Cifrando"), ops.tally(v, entries).bytes)
+            ops.begin(tr("Cifrando %1", what(entries.map { it.name })), ops.tally(v, entries).bytes, bytes = true)
             val compress = !tarred && entries[0].kind !in setOf(Kind.IMAGE, Kind.VIDEO, Kind.AUDIO, Kind.ARCHIVE, Kind.APK)
             try {
                 v.openWrite(target).buffered().use { out ->
@@ -860,7 +1156,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 scanIfLocal(id, entries.map { it.path })
             }
             scanIfLocal(id, listOf(target))
-            tr("Cifrado en «%1»", file)
+            Done(
+                tr("Cifrado en «%1»", file),
+                if (deleteOriginals) null else Undo.Made(tr("cifrar %1", what(entries.map { it.name })), id, listOf(target)),
+                entries.map { it.path to target }, listOf(target),
+            )
         }
     }
 
@@ -881,7 +1181,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val src = fetch(ops, loc, e)
             val dir = e.parent
             var result = ""
-            ops.begin(tr("Descifrando"), src.length())
+            ops.begin(tr("Descifrando «%1»", e.name), src.length(), bytes = true)
             try {
                 src.inputStream().buffered().use { input ->
                     Pgp.decrypt(input, password?.toCharArray(), luna.keyring, keyPassphrase?.toCharArray()) { inner, modified, plain ->
@@ -909,8 +1209,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 throw w
             }
             scanIfLocal(id, listOf(result))
-            withContext(Dispatchers.Main) { done(Undo.Created(tr("Descifrar"), id, result, v.stat(result)?.isDir == true, Undo.Made.EXTRACTED), tr("Descifrado en «%1»", Paths.name(result))) }
-            null
+            Done(tr("Descifrado en «%1»", Paths.name(result)), Undo.Made(tr("descifrar «%1»", e.name), id, listOf(result)), listOf(e.path to result), listOf(result))
         }
     }
 
@@ -940,50 +1239,63 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun importKeys(uri: Uri) = run {
         val n = getApplication<Application>().contentResolver.openInputStream(uri)?.use { luna.keyring.import(it) } ?: 0
-        if (n == 1) tr("Clave importada") else "$n claves importadas"
+        Done(if (n == 1) tr("Clave importada") else tr("%1 claves importadas", n))
     }
 
     fun deleteKey(fingerprint: String) = run {
         luna.keyring.delete(fingerprint)
-        tr("Clave borrada")
+        Done(tr("Clave borrada"))
     }
 
     // ---- images ----
 
+    /** One after another; the ones that can't be done are noted and the rest go on. */
+    private suspend fun <T> eachImage(ops: FileOps, title: String, entries: List<FileEntry>, work: (File) -> T): List<Pair<FileEntry, T>> {
+        ops.begin(title, entries.size.toLong())
+        return entries.mapNotNull { e ->
+            currentCoroutineContext().ensureActive()
+            ops.current(e.name)
+            val made = try {
+                e to work(File(e.path))
+            } catch (x: IOException) {
+                ops.errors += tr("No se ha podido con «%1»: %2", e.name, reason(x))
+                null
+            }
+            ops.next()
+            made
+        }
+    }
+
     fun rotate(loc: Loc, entries: List<FileEntry>, degrees: Int) {
         clearSelection()
         run { ops ->
-            ops.begin(tr("Girando"), entries.size.toLong())
-            entries.forEach { ops.current(it.name); Images.rotate(File(it.path), degrees) }
-            scan(entries.map { it.path })
-            if (entries.size == 1) tr("«%1» girada", entries[0].name) else tr("%1 imágenes giradas", entries.size)
+            val names = what(entries.map { it.name })
+            val done = eachImage(ops, tr("Girando %1", names), entries) { Images.rotate(it, degrees) }.map { it.first }
+            scan(done.map { it.path })
+            Done(if (done.size == 1) tr("«%1» girada", done[0].name) else tr("%1 imágenes giradas", done.size), paths = done.map { it.path to it.path })
         }
     }
 
-    fun resize(loc: Loc, entries: List<FileEntry>, maxSide: Int) {
-        clearSelection()
-        run { ops ->
-            ops.begin(tr("Reduciendo"), entries.size.toLong())
-            val made = entries.map { ops.current(it.name); Images.resize(File(it.path), maxSide) }
-            scan(made.map { it.path })
-            if (made.size == 1) tr("Creada «%1»", made[0].name) else "${made.size} copias reducidas"
-        }
-    }
+    fun resize(loc: Loc, entries: List<FileEntry>, maxSide: Int) = copies(entries, tr("Reduciendo %1", what(entries.map { it.name }))) { Images.resize(it, maxSide) }
 
-    fun convert(loc: Loc, entries: List<FileEntry>, format: ImageFormat) {
+    fun convert(loc: Loc, entries: List<FileEntry>, format: ImageFormat) = copies(entries, tr("Convirtiendo %1", what(entries.map { it.name }))) { Images.convert(it, format) }
+
+    private fun copies(entries: List<FileEntry>, title: String, work: (File) -> File) {
         clearSelection()
         run { ops ->
-            ops.begin(tr("Convirtiendo"), entries.size.toLong())
-            val made = entries.map { ops.current(it.name); Images.convert(File(it.path), format) }
-            scan(made.map { it.path })
-            if (made.size == 1) tr("Creada «%1»", made[0].name) else tr("%1 imágenes convertidas a %2", made.size, format.label)
+            val made = eachImage(ops, title, entries, work).map { (e, f) -> e.path to f.path }
+            val paths = made.map { it.second }
+            scan(paths)
+            if (made.isEmpty()) return@run Done()
+            val names = what(paths.map { Paths.name(it) })
+            Done(if (made.size == 1) tr("Creada %1", names) else tr("Creadas %1 imágenes", made.size), Undo.Made(tr("crear %1", names), LocalVfs.id, paths), made, paths)
         }
     }
 
     // ---- properties ----
 
     suspend fun tally(loc: Loc, entries: List<FileEntry>): Tally = withContext(Dispatchers.IO) {
-        FileOps({}).tally(vfs(loc), entries)
+        FileOps().tally(vfs(loc), entries)
     }
 
     suspend fun permissions(loc: Loc, e: FileEntry): Perms? = withContext(Dispatchers.IO) {
@@ -993,7 +1305,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** chmod, on [e] or (with [recursive]) everything inside it too. */
     fun chmod(loc: Loc, e: FileEntry, mode: Int, recursive: Boolean) = run { ops ->
         val v = vfs(loc)
-        ops.begin(tr("Cambiando permisos"))
+        ops.begin(tr("Cambiando los permisos de «%1»", e.name))
         suspend fun apply(x: FileEntry) {
             currentCoroutineContext().ensureActive()
             ops.current(x.name)
@@ -1003,7 +1315,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (recursive && x.isDir && !x.isLink) v.list(x.path).forEach { apply(it) }
         }
         apply(e)
-        tr("Permisos cambiados")
+        Done(tr("Permisos cambiados"))
     }
 
     /** "Qué ocupa espacio": each item in [loc] with its size (folders added up), biggest first. */
@@ -1019,7 +1331,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         emit()
         for (k in kids.filter { it.isDir && !it.isLink }) {
             currentCoroutineContext().ensureActive()
-            sizes[k] = if (v === LocalVfs) localSize(File(k.path)) else FileOps({}).tally(v, listOf(k)).bytes
+            sizes[k] = if (v === LocalVfs) dirSize(File(k.path)) else FileOps().tally(v, listOf(k)).bytes
             if (System.nanoTime() - last > 200_000_000) {
                 last = System.nanoTime()
                 emit()
@@ -1028,20 +1340,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         emit()
     }
 
-    private suspend fun localSize(dir: File): Long {
-        var total = 0L
-        val stack = ArrayDeque<File>().apply { add(dir) }
-        while (stack.isNotEmpty()) {
-            currentCoroutineContext().ensureActive()
-            val d = stack.removeLast()
-            for (f in d.listFiles() ?: continue) {
-                val a = runCatching {
-                    java.nio.file.Files.readAttributes(f.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java, java.nio.file.LinkOption.NOFOLLOW_LINKS)
-                }.getOrNull() ?: continue
-                if (a.isDirectory) stack.add(f) else total += a.size()
-            }
-        }
-        return total
+    /** The names there are in each of [dirs], for the batch rename to see which ones are taken. */
+    suspend fun namesIn(loc: Loc, dirs: List<String>): Map<String, Set<String>> = withContext(Dispatchers.IO) {
+        val v = vfs(loc)
+        dirs.associateWith { d -> runCatching { v.list(d).mapTo(HashSet()) { it.name } }.getOrDefault(emptySet<String>()) }
     }
 
     /**
@@ -1062,8 +1364,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ops.transfer(vfs(loc), listOf(e), LocalVfs, target.parent!!, move = false)
                 target
             }
-            withContext(Dispatchers.Main) { then(out) }
-            null
+            // one that didn't come has already said why
+            Done(then = { if (ops.errors.isEmpty() && !ops.cancelled) then(out) })
         }
     }
 
@@ -1093,7 +1395,91 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).path
         val t = ops.transfer(vfs(loc), entries, LocalVfs, dl, move = false)
         scan(t.created)
-        tr("Descargado en Descargas")
+        if (t.pairs.isEmpty()) return@run Done()
+        val names = what(entries.map { it.name })
+        Done(tr("Descargado en Descargas"), Undo.Made(tr("descargar %1", names), LocalVfs.id, t.created - t.replaced), t.pairs)
+    }
+
+    // ---- other apps ----
+
+    /** «Guardar en Luna»: what another app shares, copied into [dest]. */
+    fun saveShared(s: Shared, dest: Loc) {
+        shared = null
+        val id = vfsIdOf(dest)
+        run { ops ->
+            val v = vfsById(id)
+            ops.begin(tr("Guardando %1", what(s.names)), s.sizes.filter { it > 0 }.sum(), bytes = true)
+            val made = ArrayList<String>()
+            for ((i, name) in s.names.withIndex()) {
+                currentCoroutineContext().ensureActive()
+                ops.current(name)
+                val target = Paths.join(dest.path, Paths.freeName(name, false) { v.exists(Paths.join(dest.path, it)) })
+                val tmp = temporary(v, target)
+                try {
+                    val input = if (s.text != null) s.text.byteInputStream() else getApplication<Application>().contentResolver.openInputStream(s.uris[i]) ?: throw IOException(tr("ya no está"))
+                    input.use { from -> v.openWrite(tmp).use { to -> ops.pump(from, to) } }
+                    if (!v.move(tmp, target)) throw IOException(tr("no se ha podido poner en su sitio"))
+                    made += target
+                } catch (e: Exception) {
+                    runCatching { v.deleteOne(tmp, false) }
+                    if (e is CancellationException) throw e
+                    ops.errors += tr("No se ha podido guardar «%1»: %2", name, reason(e))
+                }
+            }
+            scanIfLocal(id, made)
+            if (made.isEmpty()) return@run Done()
+            val names = what(made.map { Paths.name(it) })
+            Done(
+                if (made.size == 1) tr("%1 guardado en «%2»", names, Paths.name(dest.path)) else tr("%1 guardados en «%2»", names, Paths.name(dest.path)),
+                Undo.Made(tr("guardar %1", names), id, made), made.map { it to it }, made, then = { if (made.isNotEmpty()) reveal(dest, made[0]) },
+            )
+        }
+    }
+
+    /** A file or a folder that another app asks Luna to open. */
+    fun openFromOutside(uri: Uri, mime: String?) = viewModelScope.launch {
+        val app = getApplication<Application>()
+        val path = withContext(Dispatchers.IO) { Outside.path(app, uri) }
+        val f = path?.let(::File)
+        when {
+            f?.isDirectory == true -> browse(Loc.Local(f.path))
+            else -> {
+                val local = withContext(Dispatchers.IO) { f?.takeIf { it.canRead() } ?: Outside.copy(app, uri, mime) }
+                    ?: return@launch say(tr("No se puede abrir lo que ha mandado la otra aplicación"))
+                val e = LocalVfs.entry(local)
+                val loc = Loc.Local(Paths.parent(local.path))
+                when {
+                    ImageViewer.canShow(e) -> open(Route.Viewer(loc, listOf(e), 0))
+                    Previews.canShow(e) -> open(Route.Preview(loc, listOf(e), 0))
+                    // nothing to show it with: at least its folder, if it has one
+                    f != null -> reveal(loc, f.path)
+                    else -> say(tr("Luna no tiene vista previa para «%1»", e.name))
+                }
+            }
+        }
+    }
+
+    // ---- comparing folders ----
+
+    /** Both sides, connected and with their real paths. */
+    suspend fun compare(a: Loc, b: Loc, hidden: Boolean, contents: Boolean, step: (Int) -> Unit): List<Compare.Item> = withContext(Dispatchers.IO) {
+        Compare.compare(vfs(a), a.path, vfs(b), b.path, hidden, contents, step)
+    }
+
+    /**
+     * Copies what's only in [from], or newer there, to [to], over what there is. Nothing is
+     * deleted, and only what replaced nothing can be undone: there'd be nothing to put back.
+     */
+    fun copyCompared(from: Loc, to: Loc, pairs: List<Pair<String, String>>) = run { ops ->
+        val dst = vfsIdOf(to)
+        val t = ops.copyOver(vfsById(vfsIdOf(from)), pairs, vfsById(dst), tr("Copiando a «%1»", Paths.name(to.path)))
+        scanIfLocal(dst, t.created)
+        if (t.pairs.isEmpty()) return@run Done()
+        val names = what(t.pairs.map { Paths.name(it.first) })
+        Done(
+            if (t.pairs.size == 1) tr("%1 copiado en «%2»", names, Paths.name(to.path)) else tr("%1 copiados en «%2»", names, Paths.name(to.path)),
+            (t.created - t.replaced).takeIf { it.isNotEmpty() }?.let { Undo.Made(tr("copiar %1", names), dst, it) }, t.pairs,
+        )
     }
 
     fun reloadVolumes() = luna.volumes.refresh()

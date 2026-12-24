@@ -28,8 +28,17 @@ class ThemeRepository(private val context: Context) {
             }
         val own = userDir.listFiles { f -> f.extension == "toml" }.orEmpty()
             .map { Palette.parseToml(it.nameWithoutExtension, it.readText()) }
-        _themes.value = (own.sortedBy { it.name } + builtIn.sortedBy { it.name })
+        // a new version may bring one with a name that was already yours: yours stays
+        val mine = own.mapTo(HashSet()) { it.name }
+        _themes.value = own.sortedBy { it.name } + builtIn.filter { it.name !in mine }.sortedBy { it.name }
     }
+
+    /** Just this one, straight from its file: for the first frame, which can't wait for all of them. */
+    fun one(name: String): Palette? = runCatching {
+        val own = File(userDir, "$name.toml")
+        if (own.exists()) Palette.parseToml(name, own.readText())
+        else Palette.parseToml(name, context.assets.open("themes/$name.toml").bufferedReader().use { it.readText() }, builtIn = true)
+    }.getOrNull()
 
     fun find(name: String?): Palette? = _themes.value.firstOrNull { it.name == name }
 
@@ -76,9 +85,13 @@ class ThemeRepository(private val context: Context) {
             return plain.replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "tema" }
         }
 
+        /** The ones a file name can't spell. */
+        private val NAMES = mapOf(
+            "cwp" to "CWP", "dotrb" to "dotrb", "templeos" to "TempleOS", "catppuccin-frappe" to "Catppuccin Frappé",
+            "rose-pine" to "Rosé Pine", "rose-pine-moon" to "Rosé Pine Moon", "rose-pine-noche" to "Rosé Pine Noche",
+        )
+
         /** "tokyo-night" → "Tokyo Night". */
-        fun displayName(name: String) =
-            name.split('-', '_').filter { it.isNotEmpty() }
-                .joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+        fun displayName(name: String) = NAMES[name] ?: name.split('-', '_').filter { it.isNotEmpty() }.joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
     }
 }

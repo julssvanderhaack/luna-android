@@ -60,6 +60,11 @@ object I18n {
     fun lookup(s: String) = table[s] ?: s
 }
 
+private val KEYS = listOf("Mayús" to "Shift", "Supr" to "Del", "Intro" to "Enter", "Inicio" to "Home", "Retroceso" to "Backspace", "Espacio" to "Space", "rueda" to "wheel", "Menú" to "Menu")
+
+/** The keys of a shortcut («Ctrl+Mayús+N», «Supr») with the names they have in the current language. */
+fun keys(s: String): String = if (I18n.lang == "es") s else KEYS.fold(s) { t, (es, en) -> t.replace(es, en) }
+
 private val PLACEHOLDER = Regex("%(\\d)")
 
 /** The text in the current language, with %1, %2… replaced by [a]. */

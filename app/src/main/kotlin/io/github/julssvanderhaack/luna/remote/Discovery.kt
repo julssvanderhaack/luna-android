@@ -1,7 +1,6 @@
 package io.github.julssvanderhaack.luna.remote
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
@@ -32,10 +31,6 @@ class Discovery(private val context: Context) {
     /** Our own announcement ("Luna en <este móvil>"), left out. */
     var ownName: String? = null
 
-    companion object {
-        const val PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
-    }
-
     private val types = mapOf(
         "_sftp-ssh._tcp" to Protocol.SFTP,
         "_smb._tcp" to Protocol.SMB,
@@ -46,8 +41,7 @@ class Discovery(private val context: Context) {
      * From Android 17 looking at the local network needs a permission; without it Android
      * puts up its own device picker every time Luna opens, so Luna only looks once it's given.
      */
-    fun allowed() = Build.VERSION.SDK_INT < 37 ||
-        context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+    fun allowed() = LocalNetwork.allowed(context)
 
     @Synchronized
     fun start() {

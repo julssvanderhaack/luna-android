@@ -3,6 +3,7 @@ package io.github.julssvanderhaack.luna.ui
 import io.github.julssvanderhaack.luna.tr
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -25,12 +26,21 @@ object Opener {
             .setDataAndType(uri(context, f), type)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
-            context.startActivity(if (chooser) Intent.createChooser(intent, tr("Abrir con")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else intent)
+            context.startActivity(if (chooser || goesToLuna(context, intent)) others(context, intent, tr("Abrir con")) else intent)
         } catch (e: ActivityNotFoundException) {
             // nothing claims this type: let the user pick from everything
             if (type != "*/*") open(context, f, "*/*", chooser = true)
             else Toast.makeText(context, tr("Ninguna aplicación puede abrir este archivo"), Toast.LENGTH_SHORT).show()
         }
+    }
+
+    /** Luna is offered as an app to open files with, but it's where they come from: they'd come back. */
+    private fun goesToLuna(context: Context, intent: Intent) = context.packageManager.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == context.packageName
+
+    /** Every app that takes it, but Luna. */
+    private fun others(context: Context, intent: Intent, title: String): Intent {
+        val mine = context.packageManager.queryIntentActivities(intent, 0).filter { it.activityInfo.packageName == context.packageName }.map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+        return Intent.createChooser(intent, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, mine.toTypedArray())
     }
 
     fun share(context: Context, files: List<File>) {
@@ -49,6 +59,6 @@ object Opener {
             uris.drop(1).forEach { addItem(ClipData.Item(it)) }
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        context.startActivity(Intent.createChooser(intent, "Compartir").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(others(context, intent, tr("Compartir")))
     }
 }

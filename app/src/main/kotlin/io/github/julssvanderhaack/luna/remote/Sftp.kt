@@ -8,6 +8,8 @@ import org.apache.sshd.client.SshClient
 import org.apache.sshd.client.keyverifier.ServerKeyVerifier
 import org.apache.sshd.client.session.ClientSession
 import org.apache.sshd.common.NamedResource
+import org.apache.sshd.common.SshConstants
+import org.apache.sshd.common.SshException
 import org.apache.sshd.common.config.keys.FilePasswordProvider
 import org.apache.sshd.common.config.keys.KeyUtils
 import org.apache.sshd.common.util.security.SecurityUtils
@@ -18,14 +20,30 @@ import org.apache.sshd.sftp.common.SftpException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.nio.channels.UnresolvedAddressException
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeoutException
 
 /** The server's key isn't the one we know (or we know none): the user decides. */
 class HostKeyException(val hostPort: String, val fingerprint: String, val changed: Boolean) :
     IOException(if (changed) tr("La huella del servidor ha cambiado") else tr("Servidor desconocido"))
 
 class AuthException : IOException(tr("Usuario o contraseña incorrectos"))
+
+/** Why a server can't be reached, in words. */
+internal fun unreachable(host: String, port: Int, e: Throwable): String {
+    val why = generateSequence(e) { it.cause }.take(6).toList()
+    return when {
+        why.any { it is UnknownHostException || it is UnresolvedAddressException } -> tr("No se encuentra «%1». ¿Está bien escrito?", host)
+        why.any { it is ConnectException && it.message.orEmpty().contains("refused", ignoreCase = true) } -> tr("%1 no acepta conexiones en el puerto %2. ¿Está encendido su servidor?", host, port)
+        why.any { it is TimeoutException || it is ConnectException || it is SocketTimeoutException } -> tr("%1 no contesta. Comprueba que está encendido y en la misma red que el móvil.", host)
+        else -> e.message ?: e.javaClass.simpleName
+    }
+}
 
 /**
  * One SSH client for the whole app, one SFTP session per server, reused
@@ -59,7 +77,11 @@ class Sftp(private val store: ServerStore) {
     fun connect(s: Server): SftpVfs {
         connected(s.id)?.let { return it }
         sessions.remove(s.id)?.close()
-        val session: ClientSession = client.connect(s.user, s.host, s.port).verify(Duration.ofSeconds(12)).session
+        val session: ClientSession = try {
+            client.connect(s.user, s.host, s.port).verify(Duration.ofSeconds(12)).session
+        } catch (e: IOException) {
+            throw IOException(unreachable(s.host, s.port, e), e)
+        }
         session.setAttribute(HOST_PORT, "${s.host}:${s.port}")
         try {
             val pw = s.password ?: typedPasswords[s.id]
@@ -76,6 +98,10 @@ class Sftp(private val store: ServerStore) {
                 session.auth().verify(Duration.ofSeconds(20))
             } catch (e: Exception) {
                 pendingKeys.remove("${s.host}:${s.port}")?.let { (fp, changed) -> throw HostKeyException("${s.host}:${s.port}", fp, changed) }
+                // not getting to the password isn't having it wrong
+                if (e is SshException && (e.disconnectCode == SshConstants.SSH2_DISCONNECT_KEY_EXCHANGE_FAILED || e.cause is TimeoutException)) {
+                    throw IOException(tr("%1 contesta, pero no se entiende con Luna: %2", s.host, e.message), e)
+                }
                 throw AuthException()
             }
             val sftp = SftpClientFactory.instance().createSftpClient(session)
@@ -144,6 +170,8 @@ class SftpVfs(override val server: Server, private val session: ClientSession, p
         sftp.rename(from, to)
         return true
     }
+
+    override fun realPath(path: String): String = runCatching { sftp.canonicalPath(path) }.getOrDefault(path)
 
     override fun deleteOne(path: String, isDir: Boolean) = if (isDir) sftp.rmdir(path) else sftp.remove(path)
 
